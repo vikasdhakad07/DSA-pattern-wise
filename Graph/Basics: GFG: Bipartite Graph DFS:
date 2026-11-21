@@ -1,0 +1,1055 @@
+# **GFG — Bipartite Graph**
+
+We’ll cover the approaches from brute force to the most optimal solution, including Java code, detailed dry runs, explanations, and complexity comparisons. We’ll also explain your recursive DFS coloring code line by line.
+
+## **1. Understand the problem**
+
+Given an undirected graph represented by an adjacency list, determine whether the graph is **bipartite**.
+
+A graph is bipartite if we can divide its vertices into two groups such that **no two adjacent vertices belong to the same group**.
+
+We use two colors:
+
+- Color `0`
+- Color `1`
+
+For every edge `(u, v)`, the following condition must hold:
+
+```
+color[u] != color[v]
+```
+
+### **Example 1 — Bipartite graph**
+
+```
+       0 -------- 1
+       |          |
+       |          |
+       3 -------- 2
+```
+
+We can color it like this:
+
+| Vertex | Color |
+| ------ | ----- |
+| 0      | 0     |
+| 1      | 1     |
+| 2      | 0     |
+| 3      | 1     |
+
+The two groups are:
+
+- Group 1: `{0, 2}`
+- Group 2: `{1, 3}`
+
+Every edge connects vertices belonging to different groups.
+
+Answer: true
+
+### **Example 2 — Non-bipartite graph**
+
+```
+        0
+       / \
+      1---2
+```
+
+This is a triangle (an odd-length cycle).
+
+Try coloring:
+
+1. Assign color `0` to vertex `0`.
+2. Vertex `1` must get color `1`.
+3. Vertex `2` must get color `1`, because it is adjacent to `0`.
+4. But vertices `1` and `2` are also adjacent, and both have color `1`.
+
+A coloring conflict occurs.
+
+Answer: false
+
+### **Important mathematical property**
+
+An undirected graph is bipartite **if and only if it contains no odd-length cycle**.
+
+| Cycle length | Bipartite? |
+| ------------ | ---------- |
+| 3            | No         |
+| 4            | Yes        |
+| 5            | No         |
+| 6            | Yes        |
+| 7            | No         |
+| 8            | Yes        |
+
+This property is the foundation of BFS and DFS coloring.
+
+## **Approach 1: Brute force — Try every possible two-color assignment**
+
+### **Idea**
+
+Every vertex can have either color `0` or color `1`.
+
+For `V` vertices, there are \\(2^V\\) possible color assignments.
+
+We can try all assignments and check whether any assignment satisfies:
+
+```
+color[u] != color[v]
+```
+
+for every edge.
+
+We use backtracking:
+
+1. Assign a color to the current vertex.
+2. Check whether any already-colored neighbor has the same color.
+3. If there is no conflict, recursively color the next vertex.
+4. If a conflict occurs, try the other color.
+5. If both colors fail, backtrack.
+6. If all vertices are colored successfully, return `true`.
+
+### **Java code**
+
+```
+import java.util.*;
+
+class Solution {
+
+    public boolean isBipartite(int[][] graph) {
+        int V = graph.length;
+
+        int[] color = new int[V];
+        Arrays.fill(color, -1);
+
+        return solve(0, graph, color);
+    }
+
+    private boolean solve(
+        int node, int[][] graph, int[] color
+    ) {
+        // All vertices have been colored
+        if (node == graph.length) {
+            return true;
+        }
+
+        // Try both possible colors
+        for (int c = 0; c <= 1; c++) {
+            color[node] = c;
+
+            boolean valid = true;
+
+            // Check already-colored neighbors
+            for (int neighbor : graph[node]) {
+                if (color[neighbor] == c) {
+                    valid = false;
+                    break;
+                }
+            }
+
+            if (valid && solve(node + 1, graph, color)) {
+                return true;
+            }
+
+            // Backtrack
+            color[node] = -1;
+        }
+
+        return false;
+    }
+}
+```
+
+### **Explanation**
+
+**Step 1: Initialize the color array**
+
+```
+int[] color = new int[V];
+Arrays.fill(color, -1);
+```
+
+`-1` means that the vertex has not been assigned a color yet.
+
+**Step 2: Try both colors**
+
+```
+for (int c = 0; c <= 1; c++) {
+    color[node] = c;
+}
+```
+
+First try color `0`. If that assignment fails, try color `1`.
+
+**Step 3: Check for conflicts**
+
+```
+for (int neighbor : graph[node]) {
+    if (color[neighbor] == c) {
+        valid = false;
+        break;
+    }
+}
+```
+
+If an already-colored neighbor has the same color, the current assignment is invalid.
+
+**Step 4: Recursively color the remaining vertices**
+
+```
+if (valid && solve(node + 1, graph, color)) {
+    return true;
+}
+```
+
+If the assignment is valid so far, move to the next vertex.
+
+**Step 5: Backtrack**
+
+```
+color[node] = -1;
+```
+
+If the current assignment doesn't work, undo it and try the other color.
+
+### **Dry run: Triangle graph**
+
+```
+        0
+       / \
+      1---2
+```
+
+Initially:
+
+```
+color = [-1, -1, -1]
+```
+
+**Step 1: Assign color to vertex 0**
+
+Try color `0`:
+
+```
+color = [0, -1, -1]
+```
+
+No conflict.
+
+**Step 2: Assign color to vertex 1**
+
+Try color `0`.
+
+Vertex `1` is adjacent to vertex `0`, which already has color `0`. Conflict!
+
+Backtrack and try color `1`:
+
+```
+color = [0, 1, -1]
+```
+
+This is valid.
+
+**Step 3: Assign color to vertex 2**
+
+Try color `0`.
+
+- Neighbor `0` has color `0`.
+- Conflict.
+
+Try color `1`.
+
+- Neighbor `1` has color `1`.
+- Conflict again.
+
+Both options fail. Backtracking cannot find a valid coloring for this triangle.
+
+**Answer:&#x20;**`false`
+
+### **Complexity**
+
+- **Time:** \\(O(2^V(V+E))\\) as a conservative worst-case bound.
+- **Auxiliary space:** \\(O(V)\\) for the color array and recursion stack.
+
+**Drawback:** The number of possible color assignments grows exponentially. We can solve the same problem in linear time using graph traversal.
+
+## **Approach 2: BFS + Two-coloring**
+
+### **Idea**
+
+Use a queue to traverse the graph and assign opposite colors to neighboring vertices.
+
+For every connected component:
+
+1. Choose an uncolored vertex.
+2. Assign it color `0`.
+3. Add it to the queue.
+4. Remove a vertex from the queue.
+5. Visit all its neighbors.
+6. If a neighbor is uncolored, assign it the opposite color and enqueue it.
+7. If a neighbor already has the same color, return `false`.
+8. Repeat for all disconnected components.
+
+The color transition is:
+
+\\[ \text{color[neighbor]} = 1 - \text{color[current]} \\]
+
+### **Java code**
+
+```
+import java.util.*;
+
+class Solution {
+    public boolean isBipartite(
+        ArrayList<ArrayList<Integer>> adj
+    ) {
+        int V = adj.size();
+
+        int[] color = new int[V];
+        Arrays.fill(color, -1);
+
+        Queue<Integer> q = new ArrayDeque<>();
+
+        for (int i = 0; i < V; i++) {
+
+            if (color[i] == -1) {
+
+                color[i] = 0;
+                q.offer(i);
+
+                while (!q.isEmpty()) {
+                    int node = q.poll();
+
+                    for (int neighbor : adj.get(node)) {
+
+                        if (color[neighbor] == -1) {
+                            color[neighbor] = 1 - color[node];
+                            q.offer(neighbor);
+
+                        } else if (color[neighbor] == color[node]) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+}
+```
+
+### **Explanation of important lines**
+
+**1. Initialize all vertices as uncolored**
+
+```
+int[] color = new int[V];
+Arrays.fill(color, -1);
+```
+
+**2. Start BFS from every uncolored vertex**
+
+```
+for (int i = 0; i < V; i++) {
+    if (color[i] == -1) {
+```
+
+This handles disconnected graphs.
+
+**3. Assign color&#x20;**`0`**&#x20;to the starting vertex**
+
+```
+color[i] = 0;
+q.offer(i);
+```
+
+**4. Assign opposite colors to uncolored neighbors**
+
+```
+color[neighbor] = 1 - color[node];
+```
+
+**5. Detect a conflict**
+
+```
+else if (color[neighbor] == color[node]) {
+    return false;
+}
+```
+
+If adjacent vertices have the same color, the graph is not bipartite.
+
+### **Dry run: Square graph**
+
+```
+0 -------- 1
+|          |
+|          |
+3 -------- 2
+```
+
+Adjacency list:
+
+```
+0 → [1, 3]
+1 → [0, 2]
+2 → [1, 3]
+3 → [0, 2]
+```
+
+Initially:
+
+```
+color = [-1, -1, -1, -1]
+```
+
+| Step | Current node | Action                                     | Queue after processing | Colors          |
+| ---- | ------------ | ------------------------------------------ | ---------------------- | --------------- |
+| 1    | 0            | Assign 1 and 3 color 1                     | `[1, 3]`               | `[0, 1, -1, 1]` |
+| 2    | 1            | Assign 2 color 0                           | `[3, 2]`               | `[0, 1, 0, 1]`  |
+| 3    | 3            | Both neighbors already have opposite color | `[2]`                  | `[0, 1, 0, 1]`  |
+| 4    | 2            | Both neighbors already have opposite color | `[]`                   | `[0, 1, 0, 1]`  |
+
+No conflict occurs.
+
+**Answer:&#x20;**`true`
+
+### **Complexity**
+
+- **Time:** \\(O(V+E)\\).
+- **Auxiliary space:** \\(O(V)\\) for the color array and queue.
+
+This is an optimal approach for an adjacency-list graph.
+
+## **Approach 3: DFS + Two-coloring — Your code (most recommended for this GFG question)**
+
+This is the approach in your code.
+
+Instead of using a queue, we use recursion to explore the graph deeply and assign opposite colors.
+
+### **Core idea**
+
+For every vertex:
+
+1. Assign the given color to the current vertex.
+2. Visit all its adjacent vertices.
+3. If a neighbor is uncolored, recursively assign the opposite color.
+4. If a neighbor already has the same color as the current vertex, return `false`.
+5. If all neighbors are valid, return `true`.
+
+The color transition is:
+
+```
+1 - cols
+```
+
+For example:
+
+```
+Current color 0 → Neighbor color 1
+Current color 1 → Neighbor color 0
+```
+
+### **Your code**
+
+```
+class Solution {
+    public boolean dfs(
+        int node, int cols, int color[],
+        ArrayList<ArrayList<Integer>> adj
+    ) {
+        color[node] = cols;
+
+        for (int it : adj.get(node)) {
+
+            if (color[it] == -1) {
+                if (dfs(it, 1 - cols, color, adj) == false) {
+                    return false;
+                }
+
+            } else if (color[it] == cols) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public boolean isBipartite(
+        ArrayList<ArrayList<Integer>> adj
+    ) {
+        // Code here
+        int V = adj.size();
+
+        int color[] = new int[V];
+
+        for (int i = 0; i < V; i++) {
+            color[i] = -1;
+        }
+
+        for (int i = 0; i < V; i++) {
+
+            if (color[i] == -1) {
+                if (dfs(i, 0, color, adj) == false) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+}
+```
+
+Your code is correct for the GFG bipartite graph problem.
+
+### **Line-by-line explanation**
+
+**Step 1: Assign the current vertex a color**
+
+```
+color[node] = cols;
+```
+
+The current vertex receives the color passed as an argument.
+
+For example:
+
+```
+dfs(0, 0, color, adj);
+```
+
+assigns color `0` to vertex `0`.
+
+**Step 2: Traverse all adjacent vertices**
+
+```
+for (int it : adj.get(node)) {
+```
+
+We examine every neighbor of the current vertex.
+
+**Step 3: If a neighbor is not colored**
+
+```
+if (color[it] == -1) {
+    if (dfs(it, 1 - cols, color, adj) == false) {
+        return false;
+    }
+}
+```
+
+This means:
+
+- The neighbor has not yet been assigned a color.
+- Assign it the opposite color.
+- Recursively perform DFS from that neighbor.
+- If the recursive call finds a conflict, propagate `false` immediately.
+
+**Step 4: If a neighbor is already colored**
+
+```
+else if (color[it] == cols) {
+    return false;
+}
+```
+
+If the neighbor has the same color as the current vertex, the graph is not bipartite.
+
+**Step 5: Return true when all neighbors are valid**
+
+```
+return true;
+```
+
+If no color conflict is found during the DFS traversal, the current connected component is bipartite.
+
+**Step 6: Handle disconnected components**
+
+```
+for (int i = 0; i < V; i++) {
+    if (color[i] == -1) {
+        if (dfs(i, 0, color, adj) == false) {
+            return false;
+        }
+    }
+}
+```
+
+This is very important.
+
+Suppose the graph contains two disconnected components:
+
+```
+Component 1:       Component 2:
+
+0 ---- 1           4 ---- 5
+|                  |      |
+3 ---- 2           6 ---- 7
+```
+
+DFS from vertex `0` cannot visit vertices `4`, `5`, `6`, and `7`.
+
+Therefore, the outer loop starts DFS from every vertex that is still uncolored.
+
+If any component is not bipartite, the entire graph is not bipartite.
+
+### **Detailed dry run 1: Bipartite graph (4-cycle)**
+
+Input graph:
+
+```
+       0 -------- 1
+       |          |
+       |          |
+       3 -------- 2
+```
+
+Adjacency list:
+
+```
+adj.get(0) = [1, 3];
+adj.get(1) = [0, 2];
+adj.get(2) = [1, 3];
+adj.get(3) = [0, 2];
+```
+
+Initially:
+
+```
+color = [-1, -1, -1, -1]
+```
+
+The outer loop starts:
+
+```
+dfs(0, 0, color, adj);
+```
+
+**Step 1: Visit vertex 0**
+
+```
+color[0] = 0;
+```
+
+Its neighbors are `[1, 3]`.
+
+\- `1` is uncolored, so call `dfs(1, 1, ...)`.
+
+State:
+
+```
+color = [0, -1, -1, -1]
+```
+
+**Step 2: Visit vertex 1**
+
+```
+color[1] = 1;
+```
+
+Its neighbors are `[0, 2]`.
+
+| Neighbor | Color | Action                         |
+| -------- | ----- | ------------------------------ |
+| 0        | 0     | Different from 1; continue     |
+| 2        | -1    | Recursively visit with color 0 |
+
+Call:
+
+```
+dfs(2, 0, color, adj);
+```
+
+State:
+
+```
+color = [0, 1, -1, -1]
+```
+
+**Step 3: Visit vertex 2**
+
+```
+color[2] = 0;
+```
+
+Its neighbors are `[1, 3]`.
+
+| Neighbor | Color | Action                         |
+| -------- | ----- | ------------------------------ |
+| 1        | 1     | Different; continue            |
+| 3        | -1    | Recursively visit with color 1 |
+
+Call:
+
+```
+dfs(3, 1, color, adj);
+```
+
+State:
+
+```
+color = [0, 1, 0, -1]
+```
+
+**Step 4: Visit vertex 3**
+
+```
+color[3] = 1;
+```
+
+Its neighbors are `[0, 2]`.
+
+| Neighbor | Color | Current color | Check             |
+| -------- | ----- | ------------- | ----------------- |
+| 0        | 0     | 1             | Different — valid |
+| 2        | 0     | 1             | Different — valid |
+
+No conflict occurs. Vertex `3` returns `true`.
+
+The recursive calls return back through vertices `2`, `1`, and `0`, all returning `true`.
+
+Final coloring:
+
+```
+color = [0, 1, 0, 1]
+```
+
+Answer: true
+
+### **Recursion flow**
+
+```
+DFS(0, 0)
+   |
+   └── DFS(1, 1)
+          |
+          └── DFS(2, 0)
+                 |
+                 └── DFS(3, 1)
+                        |
+                        └── All neighbors valid
+                             Return true
+```
+
+### **Detailed dry run 2: Non-bipartite graph (triangle)**
+
+Input graph:
+
+```
+        0
+       / \
+      1---2
+```
+
+Adjacency list:
+
+```
+adj.get(0) = [1, 2];
+adj.get(1) = [0, 2];
+adj.get(2) = [0, 1];
+```
+
+Initially:
+
+```
+color = [-1, -1, -1]
+```
+
+**Step 1: Start DFS at vertex 0**
+
+```
+dfs(0, 0, color, adj);
+```
+
+Assign:
+
+```
+color = [0, -1, -1]
+```
+
+The first neighbor is `1`, so recursively call:
+
+```
+dfs(1, 1, color, adj);
+```
+
+**Step 2: Visit vertex 1**
+
+Assign:
+
+```
+color = [0, 1, -1]
+```
+
+Neighbors of `1` are `[0, 2]`.
+
+- Vertex `0` already has color `0`, which is different from `1`. Continue.
+- Vertex `2` is uncolored, so recursively call:
+
+```
+dfs(2, 0, color, adj);
+```
+
+**Step 3: Visit vertex 2**
+
+Assign:
+
+```
+color = [0, 1, 0]
+```
+
+Neighbors of `2` are `[0, 1]`.
+
+| Neighbor | Neighbor color | Current color | Result         |
+| -------- | -------------- | ------------- | -------------- |
+| 0        | 0              | 0             | Conflict       |
+| 1        | 1              | 0             | Would be valid |
+
+At the first neighbor, the condition is satisfied:
+
+```
+color[it] == cols
+```
+
+Both vertex `2` and its neighbor `0` have color `0`.
+
+Therefore:
+
+```
+return false;
+```
+
+The `false` result propagates through all recursive calls.
+
+Answer: false
+
+### **Why does this conflict indicate an odd cycle?**
+
+The triangle requires:
+
+```
+0 → color 0
+1 → color 1
+2 → color 0
+```
+
+But the edge between `2` and `0` connects two vertices with the same color. This closes an odd-length cycle, making two-coloring impossible.
+
+## **4. Approach 4: Iterative DFS using a stack**
+
+The recursive solution can also be implemented using an explicit stack.
+
+### **Idea**
+
+1. Choose an uncolored starting vertex.
+2. Assign color `0` and push it.
+3. Pop a vertex.
+4. For every neighbor:
+   - If uncolored, assign the opposite color and push it.
+   - If already colored with the same color, return `false`.
+5. Repeat for disconnected components.
+
+### **Java code**
+
+```
+import java.util.*;
+
+class Solution {
+    public boolean isBipartite(
+        ArrayList<ArrayList<Integer>> adj
+    ) {
+        int V = adj.size();
+
+        int[] color = new int[V];
+        Arrays.fill(color, -1);
+
+        Deque<Integer> stack = new ArrayDeque<>();
+
+        for (int i = 0; i < V; i++) {
+
+            if (color[i] == -1) {
+                color[i] = 0;
+                stack.push(i);
+
+                while (!stack.isEmpty()) {
+                    int node = stack.pop();
+
+                    for (int neighbor : adj.get(node)) {
+
+                        if (color[neighbor] == -1) {
+                            color[neighbor] = 1 - color[node];
+                            stack.push(neighbor);
+
+                        } else if (color[neighbor] == color[node]) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+}
+```
+
+### **Dry run: Triangle graph**
+
+```
+        0
+       / \
+      1---2
+```
+
+Initially:
+
+```
+color = [-1, -1, -1]
+stack = []
+```
+
+| Step | Popped vertex | Action                    | Stack    | Colors      |
+| ---- | ------------- | ------------------------- | -------- | ----------- |
+| 1    | —             | Push 0, color it 0        | `[0]`    | `[0,-1,-1]` |
+| 2    | 0             | Color 1 and 2 with 1      | `[2,1]`  | `[0,1,1]`   |
+| 3    | 1             | Neighbor 2 has same color | Conflict | `[0,1,1]`   |
+
+The algorithm returns `false`.
+
+### **Complexity**
+
+- **Time:** \\(O(V+E)\\).
+- **Auxiliary space:** \\(O(V)\\) for the color array and explicit stack.
+
+This is useful when you want to avoid recursive calls, especially for graphs with very long paths.
+
+## **5. Complexity comparison of all approaches**
+
+Let:
+
+- `V` = number of vertices.
+- `E` = number of edges.
+
+| Approach                              | Time complexity   | Auxiliary space | Technique    |
+| ------------------------------------- | ----------------- | --------------- | ------------ |
+| 1. Brute-force coloring               | \\(O(2^V(V+E))\\) | \\(O(V)\\)      | Backtracking |
+| 2. BFS coloring                       | \\(O(V+E)\\)      | \\(O(V)\\)      | Queue        |
+| 3. Recursive DFS coloring (your code) | \\(O(V+E)\\)      | \\(O(V)\\)      | Recursion    |
+| 4. Iterative DFS coloring             | \\(O(V+E)\\)      | \\(O(V)\\)      | Stack        |
+
+For an adjacency list, each vertex is processed once and every undirected edge is examined from both endpoints. This gives \\(O(V+E)\\).
+
+
+
+Recommended
+
+**Approach 3 — Recursive DFS coloring (your code).**
+
+
+
+It is correct, concise, handles disconnected graphs, and achieves optimal linear time.
+
+BFS and DFS are equally efficient asymptotically. Choose whichever traversal style you find easier to implement and explain.
+
+## **6. Important edge cases**
+
+| Test case                                | Expected output | Explanation                     |
+| ---------------------------------------- | --------------- | ------------------------------- |
+| Empty graph                              | `true`          | No conflicting edges            |
+| Single isolated vertex                   | `true`          | No edges                        |
+| Two connected vertices                   | `true`          | Different colors possible       |
+| Triangle                                 | `false`         | Odd cycle                       |
+| Four-cycle                               | `true`          | Even cycle                      |
+| Self-loop                                | `false`         | Vertex is adjacent to itself    |
+| Disconnected graph with only even cycles | `true`          | Every component is bipartite    |
+| Disconnected graph with one odd cycle    | `false`         | One invalid component is enough |
+
+## **7. Important interview questions**
+
+**Q1. Why do we initialize the color array with&#x20;**`-1`**?**
+
+Because `0` and `1` are valid colors. `-1` represents an uncolored vertex.
+
+**Q2. Why do we use&#x20;**`1 - cols`**?**
+
+It switches between the two colors:
+
+```
+1 - 0 = 1
+1 - 1 = 0
+```
+
+**Q3. Why do we check all connected components?**
+
+A graph may be disconnected. Starting DFS only from vertex `0` might miss an odd cycle in another component. Your outer loop correctly handles this.
+
+**Q4. What happens when a graph has an odd cycle?**
+
+Eventually, DFS returns to a vertex that is adjacent to another vertex with the same color. The algorithm detects the conflict and returns `false`.
+
+**Q5. Can a graph with an even cycle be non-bipartite?**
+
+Yes, when it also contains an odd cycle. A graph is bipartite only when it contains no odd cycle at all.
+
+**Q6. Can isolated vertices be bipartite?**
+
+Yes. An isolated vertex has no adjacent vertices, so either color can be assigned without conflict.
+
+**Q7. What is the difference between BFS and DFS coloring?**
+
+| BFS coloring            | DFS coloring                        |
+| ----------------------- | ----------------------------------- |
+| Uses a queue            | Uses recursion or stack             |
+| Explores level by level | Explores deeply before backtracking |
+| \\(O(V+E)\\)            | \\(O(V+E)\\)                        |
+| \\(O(V)\\) space        | \\(O(V)\\) space                    |
+
+## **8. Interview memory trick**
+
+Remember your DFS template:
+
+```
+boolean dfs(int node, int colorValue) {
+
+    color[node] = colorValue;
+
+    for (int neighbor : adj.get(node)) {
+
+        if (color[neighbor] == -1) {
+
+            if (!dfs(neighbor, 1 - colorValue)) {
+                return false;
+            }
+
+        } else if (color[neighbor] == colorValue) {
+
+            return false;
+        }
+    }
+
+    return true;
+}
+```
+
+Think of the algorithm as:
+
+```
+1. Select an uncolored vertex.
+2. Give it color 0.
+3. Visit each adjacent vertex.
+4. If uncolored, give it the opposite color.
+5. If already colored with the same color, return false.
+6. Repeat for disconnected components.
+7. If no conflict occurs, return true.
+```
+
+**Final verdict:** Your GFG recursive DFS solution is correct and optimal.
+
+The most important pattern to remember is:
+
+- Bipartite graph → Two-coloring.
+- DFS → Recursion.
+- Adjacent vertices → Must have opposite colors.
+- Same-colored adjacent vertices → Conflict.
+- Odd cycle → Not bipartite.
+- Adjacency-list DFS → \\(O(V+E)\\) time and \\(O(V)\\) auxiliary space.
