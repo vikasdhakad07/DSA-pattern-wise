@@ -1,0 +1,1199 @@
+# **GFG — Topological Sort**
+
+We’ll cover the approaches from a basic zero-indegree method to the optimal solutions, including Java code, detailed dry runs, explanations, and complexity comparisons. We’ll also explain your DFS-based topological sorting code line by line.
+
+## **1. Understand the problem**
+
+Given a **Directed Acyclic Graph (DAG)**, find a linear ordering of its vertices such that for every directed edge:
+
+\\[ u \rightarrow v \\]
+
+vertex `u` must appear before vertex `v` in the ordering.
+
+This ordering is called a **Topological Sort**.
+
+### **Important conditions**
+
+1. The graph must be directed.
+2. The graph must be acyclic (must not contain a directed cycle).
+3. A vertex must appear before all vertices that depend on it.
+4. A graph can have multiple valid topological orderings.
+
+### **Example**
+
+Consider this directed graph:
+
+```
+       5          4
+      / \        / \
+     v   v      v   v
+     0   2      0   1
+          |
+          v
+          3
+          |
+          v
+          1
+```
+
+Edges:
+
+```
+5 → 0
+5 → 2
+4 → 0
+4 → 1
+2 → 3
+3 → 1
+```
+
+Adjacency list:
+
+```
+adj[0] = []
+adj[1] = []
+adj[2] = [3]
+adj[3] = [1]
+adj[4] = [0, 1]
+adj[5] = [0, 2]
+```
+
+One valid topological ordering is:
+
+```
+[5, 4, 2, 3, 1, 0]
+```
+
+Another valid ordering is:
+
+```
+[4, 5, 0, 2, 3, 1]
+```
+
+Both are correct because every source vertex appears before its destination.
+
+**Important:** Topological sorting is possible only for a DAG. If the graph contains a directed cycle, no valid topological ordering exists.
+
+## **Approach 1: Basic method — Repeatedly find a vertex with indegree zero**
+
+### **Core idea**
+
+The **indegree** of a vertex is the number of incoming edges to that vertex.
+
+For example:
+
+```
+5 → 0
+4 → 0
+```
+
+Vertex `0` has indegree `2`, because two edges enter it.
+
+In a DAG, there is always at least one vertex with indegree zero.
+
+Such a vertex has no dependency, so it can be placed at the beginning of a topological ordering.
+
+### **Algorithm**
+
+1. Calculate the indegree of every vertex.
+2. Find an unprocessed vertex whose indegree is zero.
+3. Add it to the answer.
+4. Mark it processed.
+5. Remove its outgoing edges by decrementing the indegree of its neighbors.
+6. Repeat until all vertices are processed.
+
+Instead of using a queue, we search the entire vertex array every time for an indegree-zero vertex.
+
+### **Java code**
+
+```
+import java.util.*;
+
+class Solution {
+    public ArrayList<Integer> topoSort(
+        ArrayList<ArrayList<Integer>> adj
+    ) {
+        int V = adj.size();
+
+        int[] indegree = new int[V];
+        boolean[] processed = new boolean[V];
+
+        // Calculate indegree of every vertex
+        for (int u = 0; u < V; u++) {
+            for (int v : adj.get(u)) {
+                indegree[v]++;
+            }
+        }
+
+        ArrayList<Integer> ans = new ArrayList<>();
+
+        // Find zero-indegree vertex repeatedly
+        for (int count = 0; count < V; count++) {
+
+            int node = -1;
+
+            for (int i = 0; i < V; i++) {
+                if (!processed[i] && indegree[i] == 0) {
+                    node = i;
+                    break;
+                }
+            }
+
+            // No zero-indegree vertex exists
+            if (node == -1) {
+                break;
+            }
+
+            processed[node] = true;
+            ans.add(node);
+
+            // Remove outgoing edges logically
+            for (int neighbor : adj.get(node)) {
+                indegree[neighbor]--;
+            }
+        }
+
+        return ans;
+    }
+}
+```
+
+### **Explanation**
+
+**Step 1: Calculate the indegree**
+
+```
+for (int u = 0; u < V; u++) {
+    for (int v : adj.get(u)) {
+        indegree[v]++;
+    }
+}
+```
+
+For every directed edge `u → v`, increase the indegree of `v`.
+
+**Step 2: Find a zero-indegree vertex**
+
+```
+if (!processed[i] && indegree[i] == 0)
+```
+
+We need a vertex that:
+
+- Has no incoming edges remaining.
+- Has not already been added to the topological ordering.
+
+**Step 3: Add it to the answer**
+
+```
+processed[node] = true;
+ans.add(node);
+```
+
+Once selected, it becomes part of the topological ordering.
+
+**Step 4: Decrease the indegree of its neighbors**
+
+```
+for (int neighbor : adj.get(node)) {
+    indegree[neighbor]--;
+}
+```
+
+Because the selected vertex is conceptually removed, its outgoing edges are also removed.
+
+This may make other vertices have indegree zero.
+
+### **Dry run**
+
+Use the example:
+
+```
+5 → 0
+5 → 2
+4 → 0
+4 → 1
+2 → 3
+3 → 1
+```
+
+Initial indegrees:
+
+| Vertex | Incoming edges | Indegree |
+| ------ | -------------- | -------- |
+| 0      | 5, 4           | 2        |
+| 1      | 4, 3           | 2        |
+| 2      | 5              | 1        |
+| 3      | 2              | 1        |
+| 4      | None           | 0        |
+| 5      | None           | 0        |
+
+**Initial state:**
+
+```
+indegree = [2, 2, 1, 1, 0, 0]
+answer   = []
+```
+
+**Step 1: Find the first zero-indegree vertex**
+
+Vertex `4` has indegree zero.
+
+Add `4` to the answer.
+
+Its outgoing edges are:
+
+```
+4 → 0
+4 → 1
+```
+
+Decrease the indegrees of `0` and `1`.
+
+```
+indegree = [1, 1, 1, 1, 0, 0]
+answer   = [4]
+```
+
+**Step 2: Find the next zero-indegree vertex**
+
+Vertex `5` has indegree zero.
+
+Add `5`.
+
+Its outgoing edges are:
+
+```
+5 → 0
+5 → 2
+```
+
+Decrease the indegrees of `0` and `2`.
+
+```
+indegree = [0, 1, 0, 1, 0, 0]
+answer   = [4, 5]
+```
+
+**Step 3: Find the next zero-indegree vertex**
+
+Vertex `0` has indegree zero.
+
+Add `0`. It has no outgoing edges.
+
+```
+indegree = [0, 1, 0, 1, 0, 0]
+answer   = [4, 5, 0]
+```
+
+**Step 4: Process vertex 2**
+
+Vertex `2` now has indegree zero.
+
+Add `2`.
+
+Its outgoing edge is:
+
+```
+2 → 3
+```
+
+Decrease the indegree of `3`.
+
+```
+indegree = [0, 1, 0, 0, 0, 0]
+answer   = [4, 5, 0, 2]
+```
+
+**Step 5: Process vertex 3**
+
+Vertex `3` now has indegree zero.
+
+Add `3` and remove its outgoing edge:
+
+```
+3 → 1
+```
+
+```
+indegree = [0, 0, 0, 0, 0, 0]
+answer   = [4, 5, 0, 2, 3]
+```
+
+**Step 6: Process vertex 1**
+
+Vertex `1` has indegree zero.
+
+Add `1`.
+
+```
+answer = [4, 5, 0, 2, 3, 1]
+```
+
+All six vertices have been processed.
+
+Valid topological order
+
+```
+[4, 5, 0, 2, 3, 1]
+```
+
+### **Complexity**
+
+- **Time:** \\(O(V^2 + E)\\). We may scan all vertices for each of the `V` selections, and we process all edges when calculating and updating indegrees.
+- **Auxiliary space:** \\(O(V)\\) for the indegree array, processed array, and answer (the answer itself is output space).
+
+**Drawback:** Searching the entire vertex array every time is unnecessary. We can maintain all zero-indegree vertices in a queue instead.
+
+## **Approach 2: Kahn's Algorithm — BFS using indegree and queue**
+
+This improves Approach 1 by replacing repeated zero-indegree searches with a queue.
+
+**Kahn's algorithm is a BFS-based topological sorting algorithm.**
+
+### **Core idea**
+
+Instead of scanning all vertices repeatedly:
+
+1. Calculate the indegree of every vertex.
+2. Insert all vertices with indegree zero into a queue.
+3. Remove a vertex from the queue and add it to the answer.
+4. Decrease the indegree of all its outgoing neighbors.
+5. Whenever a neighbor's indegree becomes zero, add it to the queue.
+6. Continue until the queue is empty.
+
+### **Java code**
+
+```
+import java.util.*;
+
+class Solution {
+    public ArrayList<Integer> topoSort(
+        ArrayList<ArrayList<Integer>> adj
+    ) {
+        int V = adj.size();
+
+        int[] indegree = new int[V];
+
+        // Step 1: Calculate indegree
+        for (int u = 0; u < V; u++) {
+            for (int v : adj.get(u)) {
+                indegree[v]++;
+            }
+        }
+
+        // Step 2: Add all zero-indegree vertices
+        Queue<Integer> q = new ArrayDeque<>();
+
+        for (int i = 0; i < V; i++) {
+            if (indegree[i] == 0) {
+                q.offer(i);
+            }
+        }
+
+        ArrayList<Integer> ans = new ArrayList<>();
+
+        // Step 3: Process the queue
+        while (!q.isEmpty()) {
+            int node = q.poll();
+
+            ans.add(node);
+
+            for (int neighbor : adj.get(node)) {
+                indegree[neighbor]--;
+
+                if (indegree[neighbor] == 0) {
+                    q.offer(neighbor);
+                }
+            }
+        }
+
+        return ans;
+    }
+}
+```
+
+### **Explanation of important lines**
+
+**1. Calculate indegree**
+
+```
+for (int u = 0; u < V; u++) {
+    for (int v : adj.get(u)) {
+        indegree[v]++;
+    }
+}
+```
+
+Every incoming edge increases a vertex's indegree by one.
+
+**2. Add all zero-indegree vertices**
+
+```
+for (int i = 0; i < V; i++) {
+    if (indegree[i] == 0) {
+        q.offer(i);
+    }
+}
+```
+
+These vertices have no prerequisites, so they can be processed first.
+
+**3. Remove a vertex from the queue**
+
+```
+int node = q.poll();
+ans.add(node);
+```
+
+This vertex is now placed in the topological order.
+
+**4. Decrease the indegree of outgoing neighbors**
+
+```
+for (int neighbor : adj.get(node)) {
+    indegree[neighbor]--;
+}
+```
+
+We conceptually remove the outgoing edges of the processed vertex.
+
+**5. Add a neighbor when its indegree becomes zero**
+
+```
+if (indegree[neighbor] == 0) {
+    q.offer(neighbor);
+}
+```
+
+Now all prerequisites of that neighbor have been processed, so it can safely be added to the topological order.
+
+### **Detailed dry run**
+
+Use the same graph:
+
+```
+5 → 0
+5 → 2
+4 → 0
+4 → 1
+2 → 3
+3 → 1
+```
+
+Initial indegrees:
+
+```
+Vertex:    0  1  2  3  4  5
+Indegree:  2  2  1  1  0  0
+```
+
+**Step 1: Initialize the queue**
+
+Vertices `4` and `5` have indegree zero.
+
+```
+Queue  = [4, 5]
+Answer = []
+```
+
+**Step 2: Process vertex 4**
+
+Remove `4`.
+
+Its outgoing edges:
+
+```
+4 → 0
+4 → 1
+```
+
+Decrease both indegrees:
+
+```
+indegree[0] = 1
+indegree[1] = 1
+```
+
+Neither becomes zero.
+
+```
+Queue  = [5]
+Answer = [4]
+```
+
+**Step 3: Process vertex 5**
+
+Remove `5`.
+
+Its outgoing edges:
+
+```
+5 → 0
+5 → 2
+```
+
+Decrease indegrees:
+
+```
+indegree[0] = 0
+indegree[2] = 0
+```
+
+Both vertices become eligible, so add them to the queue.
+
+```
+Queue  = [0, 2]
+Answer = [4, 5]
+```
+
+**Step 4: Process vertex 0**
+
+Vertex `0` has no outgoing edges.
+
+```
+Queue  = [2]
+Answer = [4, 5, 0]
+```
+
+**Step 5: Process vertex 2**
+
+Its outgoing edge is:
+
+```
+2 → 3
+```
+
+Decrease `indegree[3]` from `1` to `0`.
+
+Add vertex `3` to the queue.
+
+```
+Queue  = [3]
+Answer = [4, 5, 0, 2]
+```
+
+**Step 6: Process vertex 3**
+
+Its outgoing edge is:
+
+```
+3 → 1
+```
+
+Decrease `indegree[1]` from `1` to `0`.
+
+Add vertex `1`.
+
+```
+Queue  = [1]
+Answer = [4, 5, 0, 2, 3]
+```
+
+**Step 7: Process vertex 1**
+
+There are no outgoing edges.
+
+```
+Queue  = []
+Answer = [4, 5, 0, 2, 3, 1]
+```
+
+The queue is empty, and all vertices have been processed.
+
+**Answer:**
+
+```
+[4, 5, 0, 2, 3, 1]
+```
+
+### **Cycle detection using Kahn's algorithm**
+
+An important advantage of Kahn's algorithm is that it can also detect a directed cycle.
+
+If the graph contains a cycle, some vertices will never have indegree zero.
+
+Therefore:
+
+```
+ans.size() == V
+```
+
+means the graph is a DAG.
+
+If:
+
+```
+ans.size() != V
+```
+
+the graph contains a directed cycle, and a complete topological ordering is impossible.
+
+For GFG's standard `topoSort` problem, the input is a DAG, so the ordinary implementation is sufficient.
+
+### **Complexity**
+
+- **Time:** \\(O(V+E)\\). Every vertex enters and leaves the queue at most once, and every edge is examined once.
+- **Auxiliary space:** \\(O(V)\\) for the indegree array and queue.
+
+This is optimal for an adjacency-list graph.
+
+## **Approach 3: DFS + Stack — Your code (optimal)**
+
+Your code uses a different idea from Kahn's algorithm.
+
+Instead of selecting vertices based on indegree zero, it uses the **DFS finishing order**.
+
+### **Core idea**
+
+In DFS:
+
+1. Mark the current node visited.
+2. Recursively explore all unvisited neighbors.
+3. After all neighbors have been processed, push the current node into a stack.
+4. After DFS finishes for all vertices, pop the stack to obtain the topological order.
+
+The key rule is:
+
+**Push a node only after all its outgoing neighbors have been processed.**
+
+This is called a DFS postorder or finishing-time approach.
+
+### **Your code**
+
+```
+class Solution {
+
+    void dfs(
+        int node,
+        int vis[],
+        Stack<Integer> st,
+        ArrayList<ArrayList<Integer>> adj
+    ) {
+        vis[node] = 1;
+
+        for (int i : adj.get(node)) {
+            if (vis[i] == 0) {
+                dfs(i, vis, st, adj);
+            }
+        }
+
+        st.push(node);
+    }
+
+    ArrayList<Integer> topoSort(
+        ArrayList<ArrayList<Integer>> adj
+    ) {
+        // code here
+        int V = adj.size();
+
+        Stack<Integer> st = new Stack<>();
+        int vis[] = new int[V];
+
+        for (int i = 0; i < V; i++) {
+            if (vis[i] == 0) {
+                dfs(i, vis, st, adj);
+            }
+        }
+
+        ArrayList<Integer> ans = new ArrayList<>();
+
+        while (!st.isEmpty()) {
+            ans.add(st.pop());
+        }
+
+        return ans;
+    }
+}
+```
+
+Your code is correct for the GFG problem's DAG input.
+
+### **Line-by-line explanation**
+
+**Step 1: Mark the current node visited**
+
+```
+vis[node] = 1;
+```
+
+This prevents revisiting the same vertex.
+
+**Step 2: Explore all outgoing neighbors**
+
+```
+for (int i : adj.get(node)) {
+    if (vis[i] == 0) {
+        dfs(i, vis, st, adj);
+    }
+}
+```
+
+For every outgoing neighbor:
+
+- If unvisited, recursively explore it.
+- Do not push the current node until all its outgoing neighbors have finished.
+
+**Step 3: Push the node after exploring its neighbors**
+
+```
+st.push(node);
+```
+
+This is the most important line in your solution.
+
+A node is pushed only after all its dependent outgoing neighbors have been processed.
+
+For an edge:
+
+```
+u → v
+```
+
+DFS finishes `v` before pushing `u`.
+
+Therefore, `v` will be below `u` in the stack, and popping the stack will place `u` before `v`.
+
+**Step 4: Start DFS from every unvisited vertex**
+
+```
+for (int i = 0; i < V; i++) {
+    if (vis[i] == 0) {
+        dfs(i, vis, st, adj);
+    }
+}
+```
+
+This handles disconnected directed graphs.
+
+**Step 5: Pop the stack**
+
+```
+while (!st.isEmpty()) {
+    ans.add(st.pop());
+}
+```
+
+The reverse of DFS finishing order is the topological ordering.
+
+### **Detailed dry run of your code**
+
+Use the graph:
+
+```
+5 → 0
+5 → 2
+4 → 0
+4 → 1
+2 → 3
+3 → 1
+```
+
+Adjacency list:
+
+```
+adj[0] = []
+adj[1] = []
+adj[2] = [3]
+adj[3] = [1]
+adj[4] = [0, 1]
+adj[5] = [0, 2]
+```
+
+Initially:
+
+```
+vis = [0, 0, 0, 0, 0, 0]
+Stack = []
+```
+
+The outer loop starts with `i = 0`.
+
+**Step 1: DFS from vertex 0**
+
+```
+dfs(0, vis, st, adj);
+```
+
+Vertex `0` has no outgoing edges.
+
+After processing all neighbors, push `0`.
+
+```
+Stack = [0]
+```
+
+**Step 2: DFS from vertex 1**
+
+Vertex `1` also has no outgoing edges.
+
+Push `1`.
+
+```
+Stack = [0, 1]
+```
+
+**Step 3: DFS from vertex 2**
+
+Vertex `2` has neighbor `3`.
+
+Call:
+
+```
+dfs(3, vis, st, adj);
+```
+
+**Step 4: DFS from vertex 3**
+
+Vertex `3` has neighbor `1`, but `1` is already visited.
+
+So push `3`:
+
+```
+Stack = [0, 1, 3]
+```
+
+Return to vertex `2`.
+
+All its outgoing neighbors are processed, so push `2`:
+
+```
+Stack = [0, 1, 3, 2]
+```
+
+**Step 5: DFS from vertex 4**
+
+Vertex `4` has neighbors `[0, 1]`.
+
+Both are already visited.
+
+Therefore, push `4`:
+
+```
+Stack = [0, 1, 3, 2, 4]
+```
+
+**Step 6: DFS from vertex 5**
+
+Vertex `5` has neighbors `[0, 2]`.
+
+Both are already visited.
+
+Push `5`:
+
+```
+Stack = [0, 1, 3, 2, 4, 5]
+```
+
+Now every vertex has been visited.
+
+### **Final stack state**
+
+```
+Bottom → [0, 1, 3, 2, 4, 5] ← Top
+```
+
+Now execute:
+
+```
+while (!st.isEmpty()) {
+    ans.add(st.pop());
+}
+```
+
+Pop in reverse order:
+
+| Pop operation | Value added to answer |
+| ------------- | --------------------- |
+| 1             | 5                     |
+| 2             | 4                     |
+| 3             | 2                     |
+| 4             | 3                     |
+| 5             | 1                     |
+| 6             | 0                     |
+
+Final topological order
+
+```
+[5, 4, 2, 3, 1, 0]
+```
+
+Check every edge:
+
+| Directed edge | Position of source | Position of destination | Valid? |
+| ------------- | ------------------ | ----------------------- | ------ |
+| 5 → 0         | 0                  | 5                       | Yes    |
+| 5 → 2         | 0                  | 2                       | Yes    |
+| 4 → 0         | 1                  | 5                       | Yes    |
+| 4 → 1         | 1                  | 4                       | Yes    |
+| 2 → 3         | 2                  | 3                       | Yes    |
+| 3 → 1         | 3                  | 4                       | Yes    |
+
+Every source appears before its destination.
+
+### **Why do we push the node after DFS?**
+
+Consider an edge:
+
+```
+u → v
+```
+
+The edge means `u` must come before `v`.
+
+During DFS from `u`:
+
+1. DFS explores `v` first.
+2. The DFS of `v` finishes and pushes `v` onto the stack.
+3. After all neighbors finish, DFS pushes `u`.
+
+So the stack has:
+
+```
+Bottom → [v, u] ← Top
+```
+
+When popped, the result is:
+
+```
+u, v
+```
+
+This is exactly the required topological ordering.
+
+### **Complexity**
+
+- **Time:** \\(O(V+E)\\), because every vertex is visited once and every directed edge is examined once.
+- **Auxiliary space:** \\(O(V)\\) for the visited array, recursion stack, and finishing-order stack.
+
+This is an optimal solution.
+
+## **4. Important improvement: Cycle detection in DFS**
+
+Your DFS code is correct because GFG's standard Topological Sort problem provides a DAG.
+
+However, there is an important limitation:
+
+```
+vis[node] = 1;
+```
+
+Your code uses only two states:
+
+- `0` = Unvisited
+- `1` = Visited
+
+This prevents infinite recursive calls, but it does **not detect a directed cycle**.
+
+For a general graph where cycles are possible, use three states:
+
+| State | Meaning                                 |
+| ----- | --------------------------------------- |
+| 0     | Unvisited                               |
+| 1     | Currently visiting (in recursion stack) |
+| 2     | Completely processed                    |
+
+If we encounter a vertex with state `1`, we have found a back edge and therefore a directed cycle.
+
+### **Cycle-detecting DFS topological sort**
+
+```
+import java.util.*;
+
+class Solution {
+
+    private boolean dfs(
+        int node,
+        ArrayList<ArrayList<Integer>> adj,
+        int[] state,
+        Stack<Integer> st
+    ) {
+        state[node] = 1;
+
+        for (int neighbor : adj.get(node)) {
+
+            if (state[neighbor] == 1) {
+                // Back edge: cycle detected
+                return false;
+            }
+
+            if (state[neighbor] == 0) {
+                if (!dfs(neighbor, adj, state, st)) {
+                    return false;
+                }
+            }
+        }
+
+        state[node] = 2;
+        st.push(node);
+
+        return true;
+    }
+
+    public ArrayList<Integer> topoSort(
+        ArrayList<ArrayList<Integer>> adj
+    ) {
+        int V = adj.size();
+
+        int[] state = new int[V];
+        Stack<Integer> st = new Stack<>();
+
+        for (int i = 0; i < V; i++) {
+            if (state[i] == 0) {
+                if (!dfs(i, adj, state, st)) {
+                    return new ArrayList<>();
+                }
+            }
+        }
+
+        ArrayList<Integer> ans = new ArrayList<>();
+
+        while (!st.isEmpty()) {
+            ans.add(st.pop());
+        }
+
+        return ans;
+    }
+}
+```
+
+This returns an empty list when a cycle is detected. That is an additional convention for a general-purpose implementation; the standard GFG problem assumes a DAG.
+
+## **5. Final complexity comparison**
+
+Let:
+
+- `V` = number of vertices.
+- `E` = number of directed edges.
+
+| Approach                       | Time complexity | Auxiliary space | Main technique         |
+| ------------------------------ | --------------- | --------------- | ---------------------- |
+| 1. Repeated zero-indegree scan | \\(O(V^2+E)\\)  | \\(O(V)\\)      | Linear scanning        |
+| 2. Kahn's algorithm            | \\(O(V+E)\\)    | \\(O(V)\\)      | BFS + indegree + queue |
+| 3. DFS + stack (your code)     | \\(O(V+E)\\)    | \\(O(V)\\)      | DFS finishing order    |
+| 4. Cycle-detecting DFS         | \\(O(V+E)\\)    | \\(O(V)\\)      | Three-state DFS        |
+
+### **Which approach should you use?**
+
+**For the GFG problem, both Kahn's algorithm and your DFS solution are optimal.**
+
+- Use **DFS + Stack** when you are comfortable with recursion and postorder traversal.
+- Use **Kahn's algorithm** when you want to use indegrees and a queue, or when cycle detection through the final answer size is useful.
+
+There is no asymptotic time-complexity advantage between these two approaches.
+
+## **6. Important interview questions**
+
+**Q1. What is a topological sort?**
+
+A linear ordering of vertices in a directed graph such that for every edge `u → v`, `u` appears before `v`.
+
+**Q2. Can an undirected graph have a topological ordering?**
+
+Generally, no. An undirected edge can be viewed as edges in both directions, forming a directed cycle of length two.
+
+**Q3. Can a graph have multiple topological orderings?**
+
+Yes. For example:
+
+```
+0 → 2
+1 → 2
+```
+
+Both orderings are valid:
+
+```
+[0, 1, 2]
+[1, 0, 2]
+```
+
+**Q4. Why do we push a vertex after visiting all its neighbors in DFS?**
+
+Because every outgoing neighbor must finish before the current vertex is pushed. Popping the stack reverses this finishing order and places the current vertex before its outgoing neighbors.
+
+**Q5. Why do we check all vertices in the outer loop?**
+
+The DAG may be disconnected. Starting DFS only from vertex `0` may leave other components unprocessed.
+
+**Q6. Can topological sorting detect a cycle?**
+
+Yes.
+
+- Kahn's algorithm: if fewer than `V` vertices are processed, there is a cycle.
+- DFS: if an edge points to a vertex currently in the recursion stack (state `1`), there is a cycle.
+
+**Q7. Is topological sorting possible if the graph has a directed cycle?**
+
+No. A directed cycle creates contradictory ordering requirements.
+
+## **7. Common mistakes to avoid**
+
+**Mistake 1: Pushing before visiting neighbors.**
+
+Incorrect:
+
+```
+st.push(node);
+```
+
+at the beginning of DFS.
+
+Correct: push the node only after all its outgoing neighbors have been processed.
+
+**Mistake 2: Forgetting to reverse the finishing order.**
+
+The DFS method pushes vertices in finishing order. We must pop the stack to obtain the topological ordering.
+
+**Mistake 3: Assuming only one answer exists.**
+
+Multiple valid topological orderings may exist. Your output doesn't need to match a particular ordering unless the problem specifies one.
+
+**Mistake 4: Applying it to a cyclic graph.**
+
+Topological ordering exists only for a DAG. Your original two-state DFS assumes the input is acyclic.
+
+**Mistake 5: Ignoring disconnected components.**
+
+Always start DFS from every unvisited vertex.
+
+## **8. Interview memory trick**
+
+Remember your DFS template:
+
+```
+void dfs(int node) {
+    vis[node] = 1;
+
+    for (int neighbor : adj.get(node)) {
+        if (vis[neighbor] == 0) {
+            dfs(neighbor);
+        }
+    }
+
+    st.push(node);
+}
+```
+
+Think of the sequence:
+
+```
+1. Mark the node visited.
+2. Visit all unvisited outgoing neighbors.
+3. Finish all recursive calls.
+4. Push the current node into the stack.
+5. Repeat DFS for disconnected components.
+6. Pop the stack to get the answer.
+```
+
+**Final verdict:** Your DFS + Stack solution is correct and optimal for GFG Topological Sort.
+
+The most important pattern to remember is:
+
+DFS finishing order + Stack = Topological Sort
+
+Also remember the alternative:
+
+**Indegree + Queue = Kahn's Algorithm.**
+
+Both take \\(O(V+E)\\) time and are fundamental patterns for course scheduling, task dependencies, build systems, and dependency ordering.
