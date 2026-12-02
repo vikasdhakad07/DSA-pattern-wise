@@ -1,0 +1,1372 @@
+# **GFG — Dijkstra's Algorithm (Single Source Shortest Path)**
+
+We’ll cover the approaches from brute force to the most optimal implementation, including Java code, detailed dry runs, explanations, and complexity comparisons. We’ll also explain your PriorityQueue-based Dijkstra code line by line.
+
+## **1. Understand the problem**
+
+Given a weighted graph and a source vertex `src`, find the **shortest distance from the source to every other vertex**.
+
+For example:
+
+```
+             4
+        0 -------- 1
+        |         /|
+      1 |      2 / | 1
+        |       /  |
+        2 -------- 3
+             5      \
+                     \ 3
+                      4
+```
+
+Let's use these edges (the graph is undirected):
+
+| Edge  | Weight |
+| ----- | ------ |
+| 0 — 1 | 4      |
+| 0 — 2 | 1      |
+| 2 — 1 | 2      |
+| 1 — 3 | 1      |
+| 2 — 3 | 5      |
+| 3 — 4 | 3      |
+
+Suppose the source is `0`.
+
+The shortest distances are:
+
+| Vertex | Shortest path from 0 | Distance |
+| ------ | -------------------- | -------- |
+| 0      | `0`                  | 0        |
+| 1      | `0 → 2 → 1`          | 3        |
+| 2      | `0 → 2`              | 1        |
+| 3      | `0 → 2 → 1 → 3`      | 4        |
+| 4      | `0 → 2 → 1 → 3 → 4`  | 7        |
+
+Expected distances
+
+```
+[0, 3, 1, 4, 7]
+```
+
+Notice that the direct edge from `0` to `1` has weight `4`, but the path `0 → 2 → 1` has total weight `1 + 2 = 3`.
+
+Dijkstra's algorithm discovers the shorter route and updates the distance.
+
+### **Important concepts**
+
+**1. Distance array**
+
+```
+int[] dist = new int[V];
+```
+
+Stores the shortest distance discovered so far from the source to each vertex.
+
+**2. Relaxation**
+
+For an edge from `u` to `v` with weight `w`, try to improve the distance:
+
+\\[ dist[v] = \min(dist[v], dist[u] + w) \\]
+
+In Java:
+
+```
+if (dist[u] + weight < dist[v]) {
+    dist[v] = dist[u] + weight;
+}
+```
+
+**3. PriorityQueue**
+
+A min-heap that extracts the vertex with the smallest currently known distance.
+
+**4. Non-negative weights**
+
+
+
+Important limitation
+
+&#x20;Dijkstra's algorithm requires all edge weights to be **non-negative**. It works with zero-weight edges, but it does not correctly handle negative-weight edges.
+
+
+
+## **Approach 1: Brute force — Explore every simple path**
+
+### **Idea**
+
+The simplest theoretical approach is to explore every possible simple path from the source to each reachable vertex.
+
+A simple path is a path that does not visit the same vertex twice.
+
+For every path:
+
+1. Start from the source with distance `0`.
+2. Explore every unvisited neighbor.
+3. Add the edge weight to the current path distance.
+4. Update the shortest distance of the reached vertex.
+5. Backtrack and explore other possible paths.
+
+Why do we restrict ourselves to simple paths?
+
+Because all weights are non-negative. A path containing a cycle cannot be shorter than the same path with that cycle removed. Therefore, at least one shortest path is always simple.
+
+### **Java code**
+
+```
+import java.util.*;
+
+class Solution {
+
+    public ArrayList<Integer> dijkstra(
+        ArrayList<ArrayList<ArrayList<Integer>>> adj,
+        int src
+    ) {
+        int V = adj.size();
+
+        int[] dist = new int[V];
+        Arrays.fill(dist, (int) 1e9);
+
+        boolean[] onPath = new boolean[V];
+
+        dist[src] = 0;
+
+        // Explore every simple path from source
+        dfs(src, 0, adj, onPath, dist);
+
+        ArrayList<Integer> ans = new ArrayList<>();
+
+        for (int d : dist) {
+            ans.add(d);
+        }
+
+        return ans;
+    }
+
+    private void dfs(
+        int node,
+        int currentDist,
+        ArrayList<ArrayList<ArrayList<Integer>>> adj,
+        boolean[] onPath,
+        int[] dist
+    ) {
+        // Update the shortest distance found for this node
+        dist[node] = Math.min(dist[node], currentDist);
+
+        onPath[node] = true;
+
+        for (ArrayList<Integer> edge : adj.get(node)) {
+            int neighbor = edge.get(0);
+            int weight = edge.get(1);
+
+            if (!onPath[neighbor]) {
+                dfs(
+                    neighbor,
+                    currentDist + weight,
+                    adj,
+                    onPath,
+                    dist
+                );
+            }
+        }
+
+        // Backtrack
+        onPath[node] = false;
+    }
+}
+```
+
+*This implementation is for understanding the brute-force idea, not for large inputs.*
+
+### **Explanation**
+
+**Step 1: Initialize the distance array**
+
+```
+Arrays.fill(dist, (int) 1e9);
+dist[src] = 0;
+```
+
+Initially, no paths have been explored, so all distances are set to infinity. The source has distance zero.
+
+**Step 2: Track vertices in the current path**
+
+```
+boolean[] onPath = new boolean[V];
+```
+
+This prevents cycles within the current path.
+
+Unlike Dijkstra's visited array, we reset this array during backtracking because a vertex may participate in different simple paths.
+
+**Step 3: Explore every possible neighbor**
+
+```
+if (!onPath[neighbor]) {
+    dfs(neighbor, currentDist + weight, adj, onPath, dist);
+}
+```
+
+For every unvisited neighbor, continue exploring with the updated path cost.
+
+**Step 4: Backtrack**
+
+```
+onPath[node] = false;
+```
+
+After exploring all paths starting from the current node, remove it from the current path so that other paths can use it.
+
+### **Dry run**
+
+Consider:
+
+```
+0 --4-- 1
+|
+1
+|
+2 --2-- 1
+```
+
+Source: `0`.
+
+Possible simple paths to vertex `1`:
+
+| Path        | Total weight |
+| ----------- | ------------ |
+| `0 → 1`     | 4            |
+| `0 → 2 → 1` | 1 + 2 = 3    |
+
+The algorithm explores both paths:
+
+```
+Path 1: 0 → 1
+dist[1] = 4
+
+Path 2: 0 → 2 → 1
+dist[1] = min(4, 3) = 3
+```
+
+It keeps the minimum.
+
+Final distances for these vertices:
+
+```
+[0, 3, 1]
+```
+
+### **Complexity**
+
+- **Time:** Exponential/factorial in the worst case because the number of simple paths can be \\(O((V-1)!)\\) in a dense graph.
+- **Auxiliary space:** \\(O(V)\\) for the recursion stack and current-path visited array.
+
+**Drawback:** Many paths may reach the same vertex. We repeatedly explore paths even when a better route has already been found. We need a more intelligent strategy.
+
+## **Approach 2: Dijkstra using a linear search (without PriorityQueue)**
+
+### **Idea**
+
+We can improve the brute-force solution by using Dijkstra's greedy approach.
+
+Instead of exploring every possible path:
+
+1. Maintain the shortest known distance to every vertex.
+2. Select the unvisited vertex with the smallest distance.
+3. Mark it as processed.
+4. Relax all its outgoing edges.
+5. Repeat until all reachable vertices have been processed.
+
+The difference from the brute-force approach is that we repeatedly choose the currently closest unprocessed vertex.
+
+Without a PriorityQueue, we find this minimum by scanning the entire distance array.
+
+### **Java code**
+
+```
+import java.util.*;
+
+class Solution {
+    public ArrayList<Integer> dijkstra(
+        ArrayList<ArrayList<ArrayList<Integer>>> adj,
+        int src
+    ) {
+        int V = adj.size();
+
+        int[] dist = new int[V];
+        boolean[] visited = new boolean[V];
+
+        Arrays.fill(dist, (int) 1e9);
+        dist[src] = 0;
+
+        for (int count = 0; count < V; count++) {
+
+            int node = -1;
+            int minDistance = (int) 1e9;
+
+            // Find the closest unvisited vertex
+            for (int i = 0; i < V; i++) {
+                if (!visited[i] && dist[i] < minDistance) {
+                    minDistance = dist[i];
+                    node = i;
+                }
+            }
+
+            // No more reachable vertices
+            if (node == -1) {
+                break;
+            }
+
+            visited[node] = true;
+
+            // Relax all outgoing edges
+            for (ArrayList<Integer> edge : adj.get(node)) {
+                int neighbor = edge.get(0);
+                int weight = edge.get(1);
+
+                if (!visited[neighbor] &&
+                    dist[node] + weight < dist[neighbor]) {
+
+                    dist[neighbor] = dist[node] + weight;
+                }
+            }
+        }
+
+        ArrayList<Integer> ans = new ArrayList<>();
+
+        for (int d : dist) {
+            ans.add(d);
+        }
+
+        return ans;
+    }
+}
+```
+
+### **Explanation**
+
+**Step 1: Initialize distances**
+
+```
+Arrays.fill(dist, (int) 1e9);
+dist[src] = 0;
+```
+
+All vertices initially have infinite distance except the source.
+
+**Step 2: Find the minimum-distance unvisited vertex**
+
+```
+for (int i = 0; i < V; i++) {
+    if (!visited[i] && dist[i] < minDistance) {
+        minDistance = dist[i];
+        node = i;
+    }
+}
+```
+
+This replaces the PriorityQueue.
+
+We scan the entire array to find the closest vertex that has not yet been processed.
+
+**Step 3: Mark the vertex processed**
+
+```
+visited[node] = true;
+```
+
+For non-negative edge weights, the shortest distance of this vertex is now finalized.
+
+Why? We selected the smallest tentative distance among all unvisited vertices. Any alternative route through another unvisited vertex cannot produce a smaller distance.
+
+**Step 4: Relax its adjacent edges**
+
+```
+if (dist[node] + weight < dist[neighbor]) {
+    dist[neighbor] = dist[node] + weight;
+}
+```
+
+Try to improve the distance of every neighbor using the current shortest distance.
+
+### **Dry run**
+
+Use the same graph:
+
+```
+0 --4-- 1
+|      /|
+1    2  |1
+|  /    |
+2 ------3 --3-- 4
+```
+
+Source: `0`.
+
+Initial distances:
+
+```
+dist = [0, INF, INF, INF, INF]
+```
+
+**Step 1: Process vertex 0**
+
+It has the smallest distance: `0`.
+
+Relax:
+
+- `0 → 1`: distance becomes `4`.
+- `0 → 2`: distance becomes `1`.
+
+```
+dist = [0, 4, 1, INF, INF]
+```
+
+**Step 2: Process vertex 2**
+
+Among unvisited vertices, vertex `2` has the smallest distance `1`.
+
+Relax:
+
+- `2 → 1`: `1 + 2 = 3`, which improves `4` to `3`.
+- `2 → 3`: `1 + 5 = 6`.
+
+```
+dist = [0, 3, 1, 6, INF]
+```
+
+**Step 3: Process vertex 1**
+
+Vertex `1` has distance `3`.
+
+Relax:
+
+\- `1 → 3`: `3 + 1 = 4`, improving `6` to `4`.
+
+```
+dist = [0, 3, 1, 4, INF]
+```
+
+**Step 4: Process vertex 3**
+
+Vertex `3` has distance `4`.
+
+Relax:
+
+\- `3 → 4`: `4 + 3 = 7`.
+
+```
+dist = [0, 3, 1, 4, 7]
+```
+
+**Step 5: Process vertex 4**
+
+No shorter distance is discovered.
+
+Final distances:
+
+```
+[0, 3, 1, 4, 7]
+```
+
+### **Complexity**
+
+- **Time:** \\(O(V^2+E)\\). Finding the minimum vertex requires \\(O(V)\\) scanning for up to `V` iterations, and relaxing all edges costs \\(O(E)\\).
+- **Auxiliary space:** \\(O(V)\\) for distance and visited arrays.
+
+This is a valid Dijkstra implementation, but repeatedly scanning all vertices is expensive for large sparse graphs. We can replace this scan with a min-heap.
+
+## **Approach 3: Dijkstra using PriorityQueue (Min-Heap) — Your code (most optimal)**
+
+This is the standard recommended approach for GFG Dijkstra using an adjacency list.
+
+### **Core idea**
+
+In Approach 2, we searched the entire distance array to find the unvisited vertex with the smallest distance.
+
+A **PriorityQueue (Min-Heap)** can perform that operation more efficiently.
+
+It automatically gives us the vertex with the smallest currently known distance.
+
+Algorithm:
+
+1. Initialize all distances to infinity.
+2. Set the source distance to `0`.
+3. Insert `(0, src)` into the PriorityQueue.
+4. Remove the pair with the smallest distance.
+5. Relax all outgoing edges of that vertex.
+6. Whenever a shorter distance is found, update the distance and insert a new pair.
+7. Continue until the PriorityQueue becomes empty.
+
+### **Your code**
+
+```
+import java.util.*;
+
+class Solution {
+
+    static class Pair implements Comparable<Pair> {
+        int distance;
+        int node;
+
+        Pair(int distance, int node) {
+            this.distance = distance;
+            this.node = node;
+        }
+
+        @Override
+        public int compareTo(Pair other) {
+            return Integer.compare(this.distance, other.distance);
+        }
+    }
+
+    public ArrayList<Integer> dijkstra(
+            ArrayList<ArrayList<ArrayList<Integer>>> adj,
+            int src) {
+
+        int n = adj.size();
+
+        PriorityQueue<Pair> pq = new PriorityQueue<>();
+
+        int[] dis = new int[n];
+
+        // Initialize all distances to infinity
+        Arrays.fill(dis, (int) 1e9);
+
+        // Source distance = 0
+        dis[src] = 0;
+
+        pq.add(new Pair(0, src));
+
+        while (!pq.isEmpty()) {
+
+            Pair p = pq.poll();
+
+            int dist = p.distance;
+            int node = p.node;
+
+            // Ignore outdated entries
+            if (dist > dis[node]) {
+                continue;
+            }
+
+            // Traverse adjacent nodes
+            for (int i = 0; i < adj.get(node).size(); i++) {
+
+                int adjNode = adj.get(node).get(i).get(0);
+                int weight = adj.get(node).get(i).get(1);
+
+                // Relaxation
+                if (dist + weight < dis[adjNode]) {
+
+                    dis[adjNode] = dist + weight;
+
+                    pq.add(new Pair(dis[adjNode], adjNode));
+                }
+            }
+        }
+
+        // Convert int[] into ArrayList<Integer>
+        ArrayList<Integer> ans = new ArrayList<>();
+
+        for (int i = 0; i < n; i++) {
+            ans.add(dis[i]);
+        }
+
+        return ans;
+    }
+}
+```
+
+Your code is correct for non-negative edge weights and the standard GFG constraints.
+
+### **Line-by-line explanation**
+
+#### **Step 1: Create the Pair class**
+
+```
+static class Pair implements Comparable<Pair> {
+    int distance;
+    int node;
+}
+```
+
+Each pair stores two things:
+
+- `distance`: Current known distance from the source to this vertex.
+- `node`: The vertex number.
+
+For example:
+
+```
+new Pair(3, 1)
+```
+
+means the current known distance to vertex `1` is `3`.
+
+Why do we need a Pair?
+
+Because the PriorityQueue must compare vertices based on their distances, not their node numbers.
+
+#### **Step 2: Implement Comparable**
+
+```
+@Override
+public int compareTo(Pair other) {
+    return Integer.compare(this.distance, other.distance);
+}
+```
+
+This makes the PriorityQueue behave as a min-heap based on distance.
+
+For example, if the queue contains:
+
+```
+(4, 1)
+(1, 2)
+(6, 3)
+```
+
+The pair `(1, 2)` is removed first because its distance is the smallest.
+
+Using `Integer.compare()` is safer than subtracting the two distances because subtraction can overflow.
+
+#### **Step 3: Initialize the distance array**
+
+```
+int[] dis = new int[n];
+
+Arrays.fill(dis, (int) 1e9);
+```
+
+Initially, we do not know the shortest distance to any vertex.
+
+Therefore, we use a large value as infinity.
+
+For five vertices:
+
+```
+dis = [INF, INF, INF, INF, INF]
+```
+
+#### **Step 4: Set the source distance to zero**
+
+```
+dis[src] = 0;
+pq.add(new Pair(0, src));
+```
+
+The distance from the source to itself is always zero.
+
+We insert the source into the PriorityQueue:
+
+```
+pq = [(0, 0)]
+```
+
+#### **Step 5: Process the PriorityQueue**
+
+```
+while (!pq.isEmpty()) {
+    Pair p = pq.poll();
+```
+
+`poll()` removes the pair with the smallest distance.
+
+```
+int dist = p.distance;
+int node = p.node;
+```
+
+Extract the current distance and node.
+
+#### **Step 6: Ignore outdated entries**
+
+```
+if (dist > dis[node]) {
+    continue;
+}
+```
+
+This is a very important optimization.
+
+Suppose vertex `1` was initially discovered with distance `4`.
+
+We insert:
+
+```
+(4, 1)
+```
+
+Later, we discover a shorter path with distance `3`.
+
+We update the distance array and insert:
+
+```
+(3, 1)
+```
+
+Now the PriorityQueue contains both:
+
+```
+(3, 1)
+(4, 1)
+```
+
+When `(3, 1)` is processed, it represents the latest shortest distance.
+
+When `(4, 1)` eventually comes out, it is outdated because:
+
+```
+4 > dis[1]  // 3
+```
+
+Therefore, we skip it.
+
+This technique is called **lazy deletion**. Java's PriorityQueue does not directly decrease the priority of an existing element, so we insert a new pair and ignore outdated ones later.
+
+#### **Step 7: Traverse adjacent vertices**
+
+```
+for (int i = 0; i < adj.get(node).size(); i++) {
+```
+
+We visit all edges starting from the current node.
+
+Each adjacency-list entry contains:
+
+```
+[adjacentNode, weight]
+```
+
+Extract both:
+
+```
+int adjNode = adj.get(node).get(i).get(0);
+int weight = adj.get(node).get(i).get(1);
+```
+
+For example:
+
+```
+adj.get(0) = [[1, 4], [2, 1]]
+```
+
+This means:
+
+```
+0 → 1, weight 4
+0 → 2, weight 1
+```
+
+#### **Step 8: Relaxation**
+
+```
+if (dist + weight < dis[adjNode]) {
+    dis[adjNode] = dist + weight;
+    pq.add(new Pair(dis[adjNode], adjNode));
+}
+```
+
+This is the heart of Dijkstra's algorithm.
+
+We calculate:
+
+```
+New distance = Current distance + Edge weight
+```
+
+If the new distance is smaller than the existing distance:
+
+1. Update the distance array.
+2. Add the improved distance and neighbor to the PriorityQueue.
+
+For example:
+
+```
+Current distance to 1 = 4
+
+Path:
+0 → 2 → 1
+
+Distance:
+1 + 2 = 3
+```
+
+Since:
+
+```
+3 < 4
+```
+
+Update:
+
+```
+dis[1] = 3
+```
+
+And insert:
+
+```
+pq.add(new Pair(3, 1));
+```
+
+#### **Step 9: Convert the array into an ArrayList**
+
+```
+ArrayList<Integer> ans = new ArrayList<>();
+
+for (int i = 0; i < n; i++) {
+    ans.add(dis[i]);
+}
+
+return ans;
+```
+
+The GFG method expects an `ArrayList<Integer>`, so we convert the distance array into an ArrayList.
+
+## **Detailed dry run of your PriorityQueue implementation**
+
+Use this weighted undirected graph:
+
+```
+             4
+        0 -------- 1
+        |         /|
+      1 |      2 / | 1
+        |       /  |
+        2 -------- 3
+             5      \
+                     \ 3
+                      4
+```
+
+Edges:
+
+```
+0 --4-- 1
+0 --1-- 2
+2 --2-- 1
+1 --1-- 3
+2 --5-- 3
+3 --3-- 4
+```
+
+Source:
+
+```
+src = 0;
+```
+
+Adjacency list:
+
+```
+adj[0] = [[1,4], [2,1]]
+adj[1] = [[0,4], [2,2], [3,1]]
+adj[2] = [[0,1], [1,2], [3,5]]
+adj[3] = [[1,1], [2,5], [4,3]]
+adj[4] = [[3,3]]
+```
+
+### **Step 1: Initialize**
+
+All distances are infinity:
+
+```
+dis = [0, INF, INF, INF, INF]
+```
+
+PriorityQueue:
+
+```
+pq = [(0,0)]
+```
+
+Pair format:
+
+```
+(distance, node)
+```
+
+### **Step 2: Process&#x20;**`(0,0)`
+
+Remove:
+
+```
+(0,0)
+```
+
+Current:
+
+```
+node = 0
+dist = 0
+```
+
+Neighbors:
+
+| Neighbor | Weight | New distance | Old distance | Update? |
+| -------- | ------ | ------------ | ------------ | ------- |
+| 1        | 4      | 0 + 4 = 4    | INF          | Yes     |
+| 2        | 1      | 0 + 1 = 1    | INF          | Yes     |
+
+Updated distances:
+
+```
+dis = [0, 4, 1, INF, INF]
+```
+
+PriorityQueue:
+
+```
+pq = [(1,2), (4,1)]
+```
+
+The smallest distance is `1`, so vertex `2` is processed next.
+
+### **Step 3: Process&#x20;**`(1,2)`
+
+Remove:
+
+```
+(1,2)
+```
+
+Current:
+
+```
+node = 2
+dist = 1
+```
+
+Neighbors:
+
+| Neighbor | Weight | New distance | Old distance | Update? |
+| -------- | ------ | ------------ | ------------ | ------- |
+| 0        | 1      | 1 + 1 = 2    | 0            | No      |
+| 1        | 2      | 1 + 2 = 3    | 4            | Yes     |
+| 3        | 5      | 1 + 5 = 6    | INF          | Yes     |
+
+Important update:
+
+```
+dis[1] = 3
+```
+
+Previously, the distance to vertex `1` was `4`.
+
+Now we have found a shorter path:
+
+```
+0 → 2 → 1
+```
+
+with cost `3`.
+
+Updated distances:
+
+```
+dis = [0, 3, 1, 6, INF]
+```
+
+PriorityQueue contains:
+
+```
+pq = [(3,1), (4,1), (6,3)]
+```
+
+Notice that `(4,1)` is still present. It is an outdated entry.
+
+### **Step 4: Process&#x20;**`(3,1)`
+
+Remove:
+
+```
+(3,1)
+```
+
+Current:
+
+```
+node = 1
+dist = 3
+```
+
+Neighbors:
+
+| Neighbor | Weight | New distance | Old distance | Update? |
+| -------- | ------ | ------------ | ------------ | ------- |
+| 0        | 4      | 3 + 4 = 7    | 0            | No      |
+| 2        | 2      | 3 + 2 = 5    | 1            | No      |
+| 3        | 1      | 3 + 1 = 4    | 6            | Yes     |
+
+Update:
+
+```
+dis[3] = 4
+```
+
+We found a better path to vertex `3`:
+
+```
+0 → 2 → 1 → 3
+```
+
+Total cost:
+
+```
+1 + 2 + 1 = 4
+```
+
+Updated distances:
+
+```
+dis = [0, 3, 1, 4, INF]
+```
+
+PriorityQueue now contains:
+
+```
+(4,1)   // outdated
+(6,3)   // outdated
+(4,3)   // latest entry for node 3
+```
+
+The two entries with distance 4 may be removed in either order because they have equal priority. The algorithm remains correct.
+
+### **Step 5: Skip outdated&#x20;**`(4,1)`
+
+Suppose `(4,1)` is removed next.
+
+Check:
+
+```
+if (dist > dis[node])
+```
+
+Here:
+
+```
+4 > dis[1]
+4 > 3
+```
+
+This is true.
+
+Therefore, skip this entry.
+
+This is exactly why your outdated-entry condition is needed.
+
+### **Step 6: Process&#x20;**`(4,3)`
+
+Remove:
+
+```
+(4,3)
+```
+
+Current:
+
+```
+node = 3
+dist = 4
+```
+
+Neighbors:
+
+| Neighbor | Weight | New distance | Old distance | Update? |
+| -------- | ------ | ------------ | ------------ | ------- |
+| 1        | 1      | 4 + 1 = 5    | 3            | No      |
+| 2        | 5      | 4 + 5 = 9    | 1            | No      |
+| 4        | 3      | 4 + 3 = 7    | INF          | Yes     |
+
+Update:
+
+```
+dis[4] = 7
+```
+
+Updated distances:
+
+```
+dis = [0, 3, 1, 4, 7]
+```
+
+PriorityQueue:
+
+```
+(6,3)  // outdated
+(7,4)
+```
+
+### **Step 7: Skip outdated&#x20;**`(6,3)`
+
+Check:
+
+```
+6 > dis[3]
+6 > 4
+```
+
+The condition is true, so skip it.
+
+### **Step 8: Process&#x20;**`(7,4)`
+
+Remove:
+
+```
+(7,4)
+```
+
+Node `4` has only neighbor `3`.
+
+New distance to `3`:
+
+```
+7 + 3 = 10
+```
+
+But:
+
+```
+dis[3] = 4
+```
+
+No update is necessary.
+
+The PriorityQueue becomes empty.
+
+Final distances
+
+```
+dis = [0, 3, 1, 4, 7]
+```
+
+The algorithm returns:
+
+```
+[0, 3, 1, 4, 7]
+```
+
+## **4. Why does Dijkstra require non-negative weights?**
+
+This is one of the most important interview questions.
+
+Dijkstra uses a greedy strategy: once a vertex is removed from the min-priority queue with its current minimum distance, its distance is finalized.
+
+This is guaranteed only when edge weights are non-negative.
+
+With negative edges, a path discovered later could reduce a distance that was previously considered final.
+
+For example:
+
+```
+0 --2--> 1
+|
+5
+|
+v
+2 --(-10)--> 1
+```
+
+There are two paths from `0` to `1`:
+
+- Direct: cost `2`
+- Through `2`: cost `5 - 10 = -5`
+
+The shorter path is discovered through the negative edge. Dijkstra's greedy correctness guarantee no longer holds.
+
+**Which algorithm should you use?**
+
+| Graph type                               | Recommended algorithm   |
+| ---------------------------------------- | ----------------------- |
+| Unweighted graph                         | BFS                     |
+| Weighted graph with non-negative weights | Dijkstra                |
+| Weighted graph with negative edges       | Bellman-Ford            |
+| Negative cycle reachable from source     | Bellman-Ford detects it |
+
+### **Bellman-Ford — Important alternative**
+
+Bellman-Ford repeatedly relaxes all edges `V - 1` times. It supports negative edge weights and can detect reachable negative-weight cycles.
+
+It is not another version of Dijkstra; it is a different shortest-path algorithm.
+
+## **5. Final complexity comparison**
+
+Let:
+
+- `V` = number of vertices.
+- `E` = number of edges.
+
+| Approach                        | Time complexity       | Auxiliary space | Main technique            |
+| ------------------------------- | --------------------- | --------------- | ------------------------- |
+| 1. Brute-force simple paths     | Exponential/factorial | \\(O(V)\\)      | Explore every simple path |
+| 2. Dijkstra using linear search | \\(O(V^2+E)\\)        | \\(O(V)\\)      | Find minimum by scanning  |
+| 3. Dijkstra using PriorityQueue | \\(O((V+E)\log V)\\)  | \\(O(V+E)\\)    | Min-Heap                  |
+
+The PriorityQueue implementation uses lazy deletion, so multiple entries for the same vertex can temporarily exist in the queue. For a simple graph, its standard complexity is commonly expressed as \\(O((V+E)\log V)\\).
+
+The adjacency list itself requires \\(O(V+E)\\) storage and is considered input storage, not auxiliary space.
+
+### **Which approach should you use?**
+
+
+
+Recommended
+
+**Approach 3 — Dijkstra with PriorityQueue (your code).**
+
+
+
+It is preferred because:
+
+1. It avoids repeatedly scanning all vertices.
+2. It always processes the currently smallest tentative distance.
+3. It efficiently updates shorter paths using relaxation.
+4. It handles disconnected vertices by leaving their distances at infinity.
+5. It achieves \\(O((V+E)\log V)\\) time.
+
+For sparse weighted graphs, this is usually significantly better than the linear-search implementation.
+
+## **6. Important edge cases**
+
+| Test case                       | Expected behavior                                 |
+| ------------------------------- | ------------------------------------------------- |
+| Source vertex itself            | Distance `0`                                      |
+| Direct neighbor                 | Use the edge weight if no shorter path exists     |
+| Multiple paths to a vertex      | Choose the minimum total weight                   |
+| Unreachable vertex              | Distance remains `1e9` in your GFG implementation |
+| Zero-weight edge                | Supported                                         |
+| Multiple edges between vertices | The relaxation chooses the best route             |
+| Disconnected graph              | Calculate distances only for reachable vertices   |
+| Negative edge weight            | Standard Dijkstra is not valid                    |
+
+### **Important note about&#x20;**`1e9`
+
+Your code uses:
+
+```
+Arrays.fill(dis, (int) 1e9);
+```
+
+This is a common GFG convention for representing unreachable vertices.
+
+It assumes valid shortest distances are smaller than `1e9` and that additions fit within Java's `int` range. If problem constraints allow larger path costs, use `long` internally with a sufficiently large `long` infinity value.
+
+## **7. Common interview questions**
+
+**Q1. What is Dijkstra's algorithm?**
+
+It is a greedy shortest-path algorithm that finds the minimum distance from a source vertex to every reachable vertex in a graph with non-negative edge weights.
+
+**Q2. What is relaxation?**
+
+Relaxation means checking whether travelling through the current vertex gives a shorter distance to its neighbor.
+
+```
+if (dist + weight < dis[adjNode]) {
+    dis[adjNode] = dist + weight;
+}
+```
+
+**Q3. Why do we use a PriorityQueue?**
+
+To efficiently retrieve the vertex with the minimum tentative distance instead of scanning the entire distance array.
+
+**Q4. Why do we store both distance and node in Pair?**
+
+Because the priority queue must compare vertices according to their current distances.
+
+**Q5. Why do we insert a new Pair when a shorter distance is found?**
+
+Java's PriorityQueue does not directly update the priority of an existing element. We insert a new pair with the improved distance and ignore outdated entries when they are popped.
+
+**Q6. Why do we check outdated entries?**
+
+```
+if (dist > dis[node]) {
+    continue;
+}
+```
+
+A previous, larger distance may still exist in the queue. Processing it would perform unnecessary relaxation.
+
+**Q7. Can Dijkstra work on a disconnected graph?**
+
+Yes. It calculates shortest distances for vertices reachable from the source. Unreachable vertices retain the infinity value.
+
+**Q8. Can Dijkstra work on an undirected graph?**
+
+Yes. In an undirected graph, every edge should appear in both endpoint adjacency lists. The algorithm itself works the same way.
+
+**Q9. Why is the source distance zero?**
+
+The shortest path from a vertex to itself has no edges, so its total weight is zero.
+
+**Q10. What is the difference between Dijkstra and Bellman-Ford?**
+
+| Dijkstra                                  | Bellman-Ford                      |
+| ----------------------------------------- | --------------------------------- |
+| Greedy algorithm                          | Repeated edge relaxation          |
+| Requires non-negative weights             | Supports negative weights         |
+| Usually faster with a PriorityQueue       | \\(O(VE)\\) time                  |
+| Does not handle negative cycles correctly | Detects reachable negative cycles |
+
+## **8. Interview memory trick**
+
+Remember this Dijkstra template:
+
+```
+1. Initialize all distances to INF.
+2. Set source distance = 0.
+3. Insert (0, source) into Min-Heap.
+
+4. While PriorityQueue is not empty:
+      Remove the minimum-distance Pair.
+
+      If entry is outdated:
+          Skip it.
+
+      For every adjacent vertex:
+          Calculate new distance.
+
+          If new distance is smaller:
+              Update distance.
+              Push the new Pair.
+
+5. Return the distance array.
+```
+
+The most important Java logic is:
+
+```
+if (dist > dis[node]) {
+    continue;
+}
+
+for (int i = 0; i < adj.get(node).size(); i++) {
+
+    int adjNode = adj.get(node).get(i).get(0);
+    int weight = adj.get(node).get(i).get(1);
+
+    if (dist + weight < dis[adjNode]) {
+        dis[adjNode] = dist + weight;
+        pq.add(new Pair(dis[adjNode], adjNode));
+    }
+}
+```
+
+Final verdict
+
+Your PriorityQueue-based Dijkstra implementation is correct and optimal for the standard GFG problem with non-negative edge weights.
+
+**Remember these patterns:**
+
+- Unweighted shortest path → BFS.
+- Weighted shortest path with non-negative weights → Dijkstra.
+- Dijkstra + PriorityQueue → Min-Heap.
+- Shorter path found → Relaxation.
+- Old distance entry → Skip it.
+- Negative weights → Bellman-Ford.
+
+The key concept to master is **Greedy selection + Relaxation + Min-Heap**. This pattern is also useful in Network Delay Time, Path With Minimum Effort, Cheapest Flights Within K Stops (with additional constraints), and other weighted shortest-path problems.
