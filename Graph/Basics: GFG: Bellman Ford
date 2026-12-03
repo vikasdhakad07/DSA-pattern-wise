@@ -1,0 +1,1193 @@
+# **GFG — Bellman-Ford Algorithm (Single Source Shortest Path)**
+
+We’ll cover the approaches from brute force to the optimized Bellman-Ford algorithm, including Java code, detailed dry runs, explanations, negative-cycle detection, and complexity comparisons. We’ll also explain your code line by line.
+
+## **1. Understand the problem**
+
+Given a **weighted directed graph**, a number of vertices `V`, an edge list, and a source vertex `src`, find the shortest distance from the source to every other vertex.
+
+Each edge is represented as:
+
+```
+edges[i] = {u, v, w};
+```
+
+This means:
+
+```
+u → v (weight w)
+```
+
+For example:
+
+```
+V = 5;
+src = 0;
+
+edges = new int[][] {
+    {0, 1, 4},
+    {0, 2, 1},
+    {2, 1, 2},
+    {1, 3, 1},
+    {2, 3, 5},
+    {3, 4, 3}
+};
+```
+
+Graph:
+
+Directed edges and their weights; source = vertex 0.
+
+The shortest distances are:
+
+| Vertex | Shortest path       | Distance |
+| ------ | ------------------- | -------- |
+| 0      | `0`                 | 0        |
+| 1      | `0 → 2 → 1`         | 3        |
+| 2      | `0 → 2`             | 1        |
+| 3      | `0 → 2 → 1 → 3`     | 4        |
+| 4      | `0 → 2 → 1 → 3 → 4` | 7        |
+
+Expected output:
+
+```
+[0, 3, 1, 4, 7]
+```
+
+Notice that the direct edge `0 → 1` has weight `4`, but the alternative path `0 → 2 → 1` has weight `1 + 2 = 3`. We need to find the minimum among all possible paths.
+
+## **2. Why do we need Bellman-Ford?**
+
+We have already studied Dijkstra's algorithm.
+
+| Dijkstra                                           | Bellman-Ford                         |
+| -------------------------------------------------- | ------------------------------------ |
+| Greedy algorithm                                   | Repeated edge relaxation             |
+| Requires non-negative edge weights                 | Supports negative edge weights       |
+| Uses PriorityQueue for efficient minimum selection | Iterates over the edge list          |
+| Typically \\(O((V+E)\log V)\\) with a heap         | \\(O(VE)\\)                          |
+| Does not correctly handle negative cycles          | Can detect reachable negative cycles |
+
+**Bellman-Ford's main advantage:** It works even when some edges have negative weights.
+
+Example:
+
+```
+0 → 1  (weight 4)
+0 → 2  (weight 5)
+2 → 1  (weight -3)
+```
+
+The direct route to vertex `1` costs `4`, but the route `0 → 2 → 1` costs:
+
+\\[ 5 + (-3) = 2 \\]
+
+Bellman-Ford can find this shorter route.
+
+### **Important concept: Relaxation**
+
+For an edge:
+
+```
+u → v (weight w)
+```
+
+Try to improve the distance to `v`:
+
+\\[ dist[v] = \min(dist[v], dist[u] + w) \\]
+
+Java:
+
+```
+if (dist[u] + w < dist[v]) {
+    dist[v] = dist[u] + w;
+}
+```
+
+This operation is called **relaxation**.
+
+### **Why exactly&#x20;**`V - 1`**&#x20;iterations?**
+
+In a graph without a reachable negative-weight cycle, a shortest path can always be represented as a simple path (it does not need to repeat a vertex).
+
+A simple path containing `V` vertices can have at most `V - 1` edges.
+
+Therefore, after at most `V - 1` complete relaxation passes, every shortest path from the source has had enough opportunities to be discovered.
+
+### **What is a negative-weight cycle?**
+
+A cycle whose total edge weight is negative.
+
+Example:
+
+```
+0 → 1 (weight 1)
+1 → 2 (weight -3)
+2 → 0 (weight 1)
+```
+
+Total cycle weight:
+
+\\[ 1 + (-3) + 1 = -1 \\]
+
+Every time we travel around this cycle, the total distance decreases by `1`.
+
+We can repeat it indefinitely, meaning there is no finite shortest distance for vertices reachable from this cycle.
+
+Bellman-Ford detects this by performing one additional relaxation check after the `V - 1` iterations.
+
+## **Approach 1: Brute force — Explore every simple path**
+
+### **Idea**
+
+The most straightforward method is to explore all possible simple paths from the source to every reachable vertex.
+
+A simple path does not visit the same vertex twice.
+
+1. Start DFS from the source with distance `0`.
+2. Explore every unvisited neighbor.
+3. Add the edge weight to the current path cost.
+4. Update the shortest distance of the reached vertex.
+5. Backtrack and explore other possible paths.
+
+We use a path-specific visited array. We cannot use a single global visited array because reaching a vertex through one path must not prevent exploring another path.
+
+### **Java code**
+
+```
+import java.util.*;
+
+class Solution {
+
+    public ArrayList<Integer> bellmanFord(
+        int V, int[][] edges, int src
+    ) {
+        List<List<int[]>> adj = new ArrayList<>();
+
+        for (int i = 0; i < V; i++) {
+            adj.add(new ArrayList<>());
+        }
+
+        for (int[] edge : edges) {
+            adj.get(edge[0]).add(
+                new int[]{edge[1], edge[2]}
+            );
+        }
+
+        long[] dist = new long[V];
+        Arrays.fill(dist, Long.MAX_VALUE);
+        dist[src] = 0;
+
+        boolean[] onPath = new boolean[V];
+
+        dfs(src, 0, adj, onPath, dist);
+
+        ArrayList<Integer> ans = new ArrayList<>();
+        int INF = (int) 1e8;
+
+        for (int i = 0; i < V; i++) {
+            if (dist[i] == Long.MAX_VALUE) {
+                ans.add(INF);
+            } else {
+                ans.add((int) dist[i]);
+            }
+        }
+
+        return ans;
+    }
+
+    private void dfs(
+        int node,
+        long cost,
+        List<List<int[]>> adj,
+        boolean[] onPath,
+        long[] dist
+    ) {
+        dist[node] = Math.min(dist[node], cost);
+
+        onPath[node] = true;
+
+        for (int[] edge : adj.get(node)) {
+            int neighbor = edge[0];
+            int weight = edge[1];
+
+            if (!onPath[neighbor]) {
+                dfs(
+                    neighbor,
+                    cost + weight,
+                    adj,
+                    onPath,
+                    dist
+                );
+            }
+        }
+
+        // Backtrack
+        onPath[node] = false;
+    }
+}
+```
+
+**Important limitation:** This enumerates simple paths, so it is only a baseline for shortest paths when there is no reachable negative cycle. It does not detect the unbounded shortest-distance condition caused by a negative cycle.
+
+### **Explanation**
+
+**1. Build the adjacency list**
+
+Each entry stores:
+
+```
+[neighbor, weight]
+```
+
+**2. Initialize distances**
+
+```
+Arrays.fill(dist, Long.MAX_VALUE);
+dist[src] = 0;
+```
+
+Initially, all distances are infinity except the source.
+
+**3. Prevent cycles in the current path**
+
+```
+onPath[node] = true;
+```
+
+This prevents DFS from visiting the same vertex twice in one path.
+
+**4. Explore neighbors**
+
+```
+dfs(neighbor, cost + weight, adj, onPath, dist);
+```
+
+Continue with the updated path cost.
+
+**5. Backtrack**
+
+```
+onPath[node] = false;
+```
+
+Allow the same vertex to be explored through another path.
+
+### **Dry run**
+
+Graph:
+
+```
+0 → 1 (4)
+0 → 2 (5)
+2 → 1 (-3)
+```
+
+Source: `0`.
+
+Possible simple paths to vertex `1`:
+
+| Path        | Total weight |
+| ----------- | ------------ |
+| `0 → 1`     | 4            |
+| `0 → 2 → 1` | 5 - 3 = 2    |
+
+After exploring both paths:
+
+```
+dist[1] = min(4, 2) = 2
+```
+
+Final distances:
+
+```
+[0, 2, 5]
+```
+
+### **Complexity**
+
+- **Time:** Exponential/factorial in the worst case because a graph may contain an enormous number of simple paths.
+- **Auxiliary space:** \\(O(V)\\) for the recursion stack and path-specific visited array.
+
+**Drawback:** It explores many unnecessary paths. Bellman-Ford solves the problem systematically by relaxing edges exactly `V - 1` times.
+
+## **Approach 2: Standard Bellman-Ford — Relax all edges&#x20;**`V - 1`**&#x20;times**
+
+This is the standard Bellman-Ford algorithm and the main solution for GFG.
+
+### **Core idea**
+
+Instead of exploring every possible path, repeatedly relax every edge.
+
+Perform two main operations:
+
+**Phase 1: Shortest-distance calculation**
+
+Relax all edges `V - 1` times.
+
+**Phase 2: Negative-cycle detection**
+
+Relax all edges one more time.
+
+- If any distance can still be improved, a reachable negative-weight cycle exists.
+- Otherwise, the calculated shortest distances are final.
+
+### **Your code**
+
+```
+import java.util.*;
+
+class Solution {
+    public ArrayList<Integer> bellmanFord(
+        int V, int[][] edges, int src
+    ) {
+
+        int[] dist = new int[V];
+        int INF = (int) 1e8;
+
+        // Initialize distances
+        Arrays.fill(dist, INF);
+        dist[src] = 0;
+
+        // Relax all edges V-1 times
+        for (int i = 0; i < V - 1; i++) {
+            for (int[] edge : edges) {
+
+                int u = edge[0];
+                int v = edge[1];
+                int w = edge[2];
+
+                if (dist[u] != INF && dist[u] + w < dist[v]) {
+                    dist[v] = dist[u] + w;
+                }
+            }
+        }
+
+        // Check for negative weight cycle
+        for (int[] edge : edges) {
+
+            int u = edge[0];
+            int v = edge[1];
+            int w = edge[2];
+
+            if (dist[u] != INF && dist[u] + w < dist[v]) {
+                return new ArrayList<>(Arrays.asList(-1));
+            }
+        }
+
+        // Convert int[] to ArrayList<Integer>
+        ArrayList<Integer> ans = new ArrayList<>();
+
+        for (int d : dist) {
+            ans.add(d);
+        }
+
+        return ans;
+    }
+}
+```
+
+Your code is correct for the standard GFG constraints and expected behavior.
+
+### **Line-by-line explanation**
+
+**Step 1: Initialize the distance array**
+
+```
+int[] dist = new int[V];
+int INF = (int) 1e8;
+
+Arrays.fill(dist, INF);
+dist[src] = 0;
+```
+
+We assign infinity to every vertex because initially no path is known.
+
+The source distance is always zero.
+
+For example, with five vertices and `src = 0`:
+
+```
+dist = [0, INF, INF, INF, INF]
+```
+
+**Step 2: Relax edges&#x20;**`V - 1`**&#x20;times**
+
+```
+for (int i = 0; i < V - 1; i++) {
+    for (int[] edge : edges) {
+```
+
+The outer loop runs `V - 1` times.
+
+The inner loop visits every edge in the graph.
+
+Why `V - 1`?
+
+Because a shortest simple path can contain at most `V - 1` edges.
+
+**Step 3: Extract the edge information**
+
+```
+int u = edge[0];
+int v = edge[1];
+int w = edge[2];
+```
+
+For an edge:
+
+```
+[0, 1, 4]
+```
+
+we have:
+
+```
+u = 0
+v = 1
+w = 4
+```
+
+This represents:
+
+```
+0 → 1 (weight 4)
+```
+
+**Step 4: Check whether the source vertex is reachable**
+
+```
+if (dist[u] != INF && dist[u] + w < dist[v])
+```
+
+The first condition is important:
+
+```
+dist[u] != INF
+```
+
+We must not calculate a path through an unreachable vertex.
+
+The second condition checks whether the new path is shorter:
+
+```
+dist[u] + w < dist[v]
+```
+
+**Step 5: Update the distance**
+
+```
+dist[v] = dist[u] + w;
+```
+
+If the newly discovered path is shorter, update the distance.
+
+This is relaxation.
+
+**Step 6: Detect negative-weight cycles**
+
+```
+for (int[] edge : edges) {
+    int u = edge[0];
+    int v = edge[1];
+    int w = edge[2];
+
+    if (dist[u] != INF && dist[u] + w < dist[v]) {
+        return new ArrayList<>(Arrays.asList(-1));
+    }
+}
+```
+
+After `V - 1` iterations, all shortest distances should be finalized if there is no reachable negative-weight cycle.
+
+If any edge can still improve a distance, a reachable negative-weight cycle exists.
+
+Return:
+
+```
+[-1]
+```
+
+**Step 7: Convert the distance array into an ArrayList**
+
+```
+ArrayList<Integer> ans = new ArrayList<>();
+
+for (int d : dist) {
+    ans.add(d);
+}
+```
+
+GFG expects an `ArrayList<Integer>`, so we convert the array before returning.
+
+### **Detailed dry run of your code**
+
+We'll use a graph that demonstrates why multiple relaxation passes are needed.
+
+Input:
+
+```
+V = 5;
+src = 0;
+
+edges = new int[][] {
+    {3, 4, 2},
+    {2, 3, 3},
+    {1, 3, 6},
+    {1, 2, -2},
+    {0, 2, 5},
+    {0, 1, 4}
+};
+```
+
+Graph:
+
+```
+0 ──4──→ 1 ──6──→ 3 ──2──→ 4
+│         │
+5        -2
+│         │
+▼         ▼
+2 ──3──→ 3
+```
+
+There is a negative edge:
+
+```
+1 → 2 (weight -2)
+```
+
+But there is no negative-weight cycle.
+
+The shortest paths from source `0` are:
+
+```
+0 → 1                  = 4
+0 → 1 → 2              = 4 - 2 = 2
+0 → 1 → 2 → 3          = 4 - 2 + 3 = 5
+0 → 1 → 2 → 3 → 4      = 4 - 2 + 3 + 2 = 7
+```
+
+Expected distances:
+
+```
+[0, 4, 2, 5, 7]
+```
+
+#### **Step 1: Initialize distances**
+
+Since `src = 0`:
+
+```
+dist = [0, INF, INF, INF, INF]
+```
+
+We have:
+
+```
+V = 5
+V - 1 = 4 iterations
+```
+
+#### **Step 2: First relaxation pass**
+
+Process the edges in the given order.
+
+| Edge         | Calculation          | Update? |
+| ------------ | -------------------- | ------- |
+| `3 → 4 (2)`  | Source 3 unreachable | No      |
+| `2 → 3 (3)`  | Source 2 unreachable | No      |
+| `1 → 3 (6)`  | Source 1 unreachable | No      |
+| `1 → 2 (-2)` | Source 1 unreachable | No      |
+| `0 → 2 (5)`  | `0 + 5 = 5`          | Yes     |
+| `0 → 1 (4)`  | `0 + 4 = 4`          | Yes     |
+
+After pass 1:
+
+```
+dist = [0, 4, 5, INF, INF]
+```
+
+#### **Step 3: Second relaxation pass**
+
+Now process all edges again.
+
+| Edge         | Calculation                | Update? |
+| ------------ | -------------------------- | ------- |
+| `3 → 4 (2)`  | Source 3 unreachable       | No      |
+| `2 → 3 (3)`  | `5 + 3 = 8`                | Yes     |
+| `1 → 3 (6)`  | `4 + 6 = 10`, current is 8 | No      |
+| `1 → 2 (-2)` | `4 - 2 = 2`                | Yes     |
+| `0 → 2 (5)`  | `0 + 5 = 5`, current is 2  | No      |
+| `0 → 1 (4)`  | `0 + 4 = 4`, current is 4  | No      |
+
+After pass 2:
+
+```
+dist = [0, 4, 2, 8, INF]
+```
+
+Notice that vertex `3` currently has distance `8`. We will improve it in the next iteration.
+
+#### **Step 4: Third relaxation pass**
+
+| Edge         | Calculation                | Update? |
+| ------------ | -------------------------- | ------- |
+| `3 → 4 (2)`  | `8 + 2 = 10`               | Yes     |
+| `2 → 3 (3)`  | `2 + 3 = 5`                | Yes     |
+| `1 → 3 (6)`  | `4 + 6 = 10`, current is 5 | No      |
+| `1 → 2 (-2)` | `4 - 2 = 2`, current is 2  | No      |
+| `0 → 2 (5)`  | `5`, current is 2          | No      |
+| `0 → 1 (4)`  | `4`, current is 4          | No      |
+
+After pass 3:
+
+```
+dist = [0, 4, 2, 5, 10]
+```
+
+#### **Step 5: Fourth relaxation pass**
+
+| Edge         | Calculation                | Update? |
+| ------------ | -------------------------- | ------- |
+| `3 → 4 (2)`  | `5 + 2 = 7`                | Yes     |
+| `2 → 3 (3)`  | `2 + 3 = 5`                | No      |
+| `1 → 3 (6)`  | `4 + 6 = 10`, current is 5 | No      |
+| `1 → 2 (-2)` | `4 - 2 = 2`, current is 2  | No      |
+| `0 → 2 (5)`  | `5`, current is 2          | No      |
+| `0 → 1 (4)`  | `4`, current is 4          | No      |
+
+After pass 4:
+
+```
+dist = [0, 4, 2, 5, 7]
+```
+
+This is the final shortest-distance array.
+
+#### **Step 6: Check for a negative-weight cycle**
+
+Now process all edges one additional time.
+
+No edge can further reduce any distance.
+
+Therefore, no negative-weight cycle reachable from source `0` exists.
+
+Final answer
+
+```
+[0, 4, 2, 5, 7]
+```
+
+**Important observation:** Because your implementation updates the distance array immediately (in-place relaxation), some paths may propagate across multiple edges during one pass, depending on edge order. This is why some examples finish earlier than others. The `V - 1` bound is still guaranteed to work.
+
+## **3. How does Bellman-Ford detect a negative-weight cycle?**
+
+This is the most important part of the algorithm.
+
+After `V - 1` relaxation passes, every shortest path should already be discovered if no reachable negative cycle exists.
+
+If an edge can still improve a distance, something is wrong with that assumption.
+
+### **Example: Negative-weight cycle**
+
+Input:
+
+```
+V = 3;
+src = 0;
+
+edges = new int[][] {
+    {0, 1, 1},
+    {1, 2, -3},
+    {2, 0, 1}
+};
+```
+
+Graph:
+
+```
+       1
+   0 ------> 1
+   ^         |
+   |         | -3
+  1|         v
+   └-------- 2
+```
+
+Cycle:
+
+```
+0 → 1 → 2 → 0
+```
+
+Total cycle weight:
+
+\\[ 1 + (-3) + 1 = -1 \\]
+
+Every time we travel around this cycle, the total distance decreases by `1`.
+
+### **Dry run**
+
+Initial distances:
+
+```
+dist = [0, INF, INF]
+```
+
+Here, `V - 1 = 2` relaxation passes.
+
+**Pass 1:**
+
+| Edge         | Relaxation    | Updated distance |
+| ------------ | ------------- | ---------------- |
+| `0 → 1 (1)`  | `0 + 1 = 1`   | `dist[1] = 1`    |
+| `1 → 2 (-3)` | `1 - 3 = -2`  | `dist[2] = -2`   |
+| `2 → 0 (1)`  | `-2 + 1 = -1` | `dist[0] = -1`   |
+
+After pass 1:
+
+```
+dist = [-1, 1, -2]
+```
+
+**Pass 2:**
+
+| Edge         | Relaxation    | Updated distance |
+| ------------ | ------------- | ---------------- |
+| `0 → 1 (1)`  | `-1 + 1 = 0`  | `dist[1] = 0`    |
+| `1 → 2 (-3)` | `0 - 3 = -3`  | `dist[2] = -3`   |
+| `2 → 0 (1)`  | `-3 + 1 = -2` | `dist[0] = -2`   |
+
+After pass 2:
+
+```
+dist = [-2, 0, -3]
+```
+
+**Extra pass: Negative-cycle check**
+
+Now check edge `0 → 1 (1)`:
+
+```
+dist[0] + 1 = -2 + 1 = -1
+dist[1] = 0
+```
+
+Since:
+
+```
+-1 < 0
+```
+
+The distance can still be improved.
+
+Therefore, a reachable negative-weight cycle exists.
+
+Output: [-1]
+
+### **Important: What about an unreachable negative cycle?**
+
+Consider:
+
+```
+0 → 1 (weight 5)
+
+3 → 4 (weight -3)
+4 → 3 (weight 1)
+```
+
+Source is `0`.
+
+There is a negative cycle between `3` and `4`, but it is not reachable from source `0`.
+
+Your code checks:
+
+```
+if (dist[u] != INF && dist[u] + w < dist[v])
+```
+
+Because vertices `3` and `4` have infinite distance, their edges are ignored during negative-cycle detection.
+
+That is correct for a **single-source shortest-path problem**: the unreachable negative cycle cannot affect distances from the given source.
+
+## **Approach 3: Optimized Bellman-Ford — Early stopping**
+
+Your standard implementation always performs exactly `V - 1` passes.
+
+But sometimes the distances become final much earlier.
+
+### **Idea**
+
+Add a boolean variable:
+
+```
+boolean updated = false;
+```
+
+For every relaxation:
+
+- If any distance changes, set `updated = true`.
+- If an entire pass makes no changes, stop early.
+
+Why?
+
+If no edge can improve any distance during a complete pass, there is no reason to repeat the same process.
+
+We must still perform the negative-cycle check after the relaxation phase.
+
+### **Java code**
+
+```
+import java.util.*;
+
+class Solution {
+    public ArrayList<Integer> bellmanFord(
+        int V, int[][] edges, int src
+    ) {
+        int INF = (int) 1e8;
+
+        int[] dist = new int[V];
+        Arrays.fill(dist, INF);
+
+        dist[src] = 0;
+
+        // Relaxation with early stopping
+        for (int i = 0; i < V - 1; i++) {
+
+            boolean updated = false;
+
+            for (int[] edge : edges) {
+                int u = edge[0];
+                int v = edge[1];
+                int w = edge[2];
+
+                if (dist[u] != INF &&
+                    dist[u] + w < dist[v]) {
+
+                    dist[v] = dist[u] + w;
+                    updated = true;
+                }
+            }
+
+            // No distance improved in this pass
+            if (!updated) {
+                break;
+            }
+        }
+
+        // Negative-weight cycle detection
+        for (int[] edge : edges) {
+            int u = edge[0];
+            int v = edge[1];
+            int w = edge[2];
+
+            if (dist[u] != INF &&
+                dist[u] + w < dist[v]) {
+
+                return new ArrayList<>(Arrays.asList(-1));
+            }
+        }
+
+        ArrayList<Integer> ans = new ArrayList<>();
+
+        for (int d : dist) {
+            ans.add(d);
+        }
+
+        return ans;
+    }
+}
+```
+
+### **Explanation of the optimization**
+
+The important addition is:
+
+```
+boolean updated = false;
+```
+
+Whenever relaxation happens:
+
+```
+dist[v] = dist[u] + w;
+updated = true;
+```
+
+At the end of the pass:
+
+```
+if (!updated) {
+    break;
+}
+```
+
+If no distance was updated, all reachable shortest distances have stabilized.
+
+The extra negative-cycle check is retained for clarity and safety.
+
+### **Dry run**
+
+Consider:
+
+```
+0 → 1 (weight 2)
+0 → 2 (weight 5)
+1 → 2 (weight 1)
+```
+
+Input:
+
+```
+V = 3;
+src = 0;
+```
+
+Initially:
+
+```
+dist = [0, INF, INF]
+```
+
+**Pass 1:**
+
+- `0 → 1`: distance becomes `2`.
+- `0 → 2`: distance becomes `5`.
+- `1 → 2`: distance improves from `5` to `3`.
+
+After pass 1:
+
+```
+dist = [0, 2, 3]
+updated = true
+```
+
+**Pass 2:**
+
+- `0 → 1`: no improvement.
+- `0 → 2`: no improvement.
+- `1 → 2`: no improvement.
+
+After pass 2:
+
+```
+dist = [0, 2, 3]
+updated = false
+```
+
+The algorithm stops early. It does not need to perform any remaining iterations.
+
+Negative-cycle detection is performed, and no edge can improve a distance.
+
+**Answer:**
+
+```
+[0, 2, 3]
+```
+
+### **Complexity**
+
+- **Best case:** \\(O(E)\\), when no updates are needed after the first pass.
+- **Worst case:** \\(O(VE)\\), when all `V - 1` passes are required.
+- **Auxiliary space:** \\(O(V)\\) for the distance array, excluding the input edge list.
+
+This is a practical optimization, but the worst-case complexity remains \\(O(VE)\\).
+
+## **4. Comparison of the Bellman-Ford approaches**
+
+| Approach                       | Time complexity                      | Auxiliary space | Main idea                     |
+| ------------------------------ | ------------------------------------ | --------------- | ----------------------------- |
+| 1. Brute-force simple paths    | Exponential/factorial                | \\(O(V)\\)      | Explore all simple paths      |
+| 2. Standard Bellman-Ford       | \\(O(VE)\\)                          | \\(O(V)\\)      | Relax all edges `V-1` times   |
+| 3. Early-stopping Bellman-Ford | Best: \\(O(E)\\), worst: \\(O(VE)\\) | \\(O(V)\\)      | Stop when no distance changes |
+
+**Recommended:** Approach 3 when implementing Bellman-Ford in practice. Approach 2 is the fundamental version you should understand first.
+
+## **5. Important edge cases**
+
+| Test case                              | Expected behavior                            |
+| -------------------------------------- | -------------------------------------------- |
+| Single vertex, no edges                | `[0]`                                        |
+| Source has direct neighbors            | Their distances are updated                  |
+| Multiple paths to one vertex           | Choose the smallest total weight             |
+| Negative edge, no negative cycle       | Calculate the correct shortest distance      |
+| Reachable negative cycle               | Return `[-1]`                                |
+| Unreachable vertex                     | Keep the value `1e8`                         |
+| Negative cycle unreachable from source | Does not invalidate source distances         |
+| Graph with no edges                    | Source gets `0`; other vertices remain `1e8` |
+
+### **A very important detail about your code**
+
+You use:
+
+```
+int INF = (int) 1e8;
+```
+
+This is the standard GFG convention for an unreachable vertex.
+
+Your code returns `1e8` for unreachable vertices, but returns a single-element list `[-1]` if a reachable negative cycle is detected.
+
+Also, your implementation uses `int` arithmetic. Under the standard GFG constraints, this is intended to work. For larger weight or path-sum constraints, use `long` for intermediate distance calculations to avoid integer overflow.
+
+For example:
+
+```
+long newDist = (long) dist[u] + w;
+```
+
+Then compare `newDist` with the existing distance before updating.
+
+## **6. Why do we need&#x20;**`V - 1`**&#x20;iterations?**
+
+This is a very common interview question.
+
+Suppose the graph has `V = 5` vertices.
+
+A simple shortest path can contain at most four edges:
+
+```
+0 → 1 → 2 → 3 → 4
+```
+
+That is:
+
+```
+V - 1 = 5 - 1 = 4 edges
+```
+
+Each Bellman-Ford iteration relaxes every edge, allowing shortest-path information to propagate through the graph.
+
+Therefore, `V - 1` iterations are sufficient to calculate shortest distances when there is no reachable negative cycle.
+
+The additional iteration is only for checking whether any distance can still improve.
+
+## **7. Bellman-Ford vs. Dijkstra**
+
+Since you have studied both algorithms, remember this comparison:
+
+| Feature                  | Dijkstra             | Bellman-Ford                        |
+| ------------------------ | -------------------- | ----------------------------------- |
+| Strategy                 | Greedy               | Repeated relaxation                 |
+| Negative edges           | Not supported        | Supported                           |
+| Negative-cycle detection | No                   | Yes                                 |
+| Main data structure      | PriorityQueue        | Edge list                           |
+| Time complexity          | \\(O((V+E)\log V)\\) | \\(O(VE)\\)                         |
+| Best suited for          | Non-negative weights | Negative weights or cycle detection |
+
+### **Which one should you choose?**
+
+- No negative edge weights → Dijkstra is generally faster.
+- Negative edge weights → Bellman-Ford.
+- Need to detect reachable negative-weight cycles → Bellman-Ford.
+- Directed acyclic weighted graph (DAG) → Topological-order shortest paths can solve it in \\(O(V+E)\\), even with negative edges.
+
+**Important:** Bellman-Ford works with negative edges, but it cannot produce finite shortest distances for vertices affected by a reachable negative-weight cycle.
+
+## **8. Important interview questions**
+
+**Q1. What is Bellman-Ford?**
+
+Bellman-Ford is a single-source shortest-path algorithm that calculates minimum distances from a source to all reachable vertices. It supports negative edge weights and can detect reachable negative-weight cycles.
+
+**Q2. What is relaxation?**
+
+Checking whether an edge provides a shorter path to its destination.
+
+```
+if (dist[u] != INF && dist[u] + w < dist[v]) {
+    dist[v] = dist[u] + w;
+}
+```
+
+**Q3. Why do we run relaxation&#x20;**`V - 1`**&#x20;times?**
+
+Because a shortest simple path can contain at most `V - 1` edges.
+
+**Q4. Why do we perform one additional iteration?**
+
+To detect a reachable negative-weight cycle. If a distance can still be reduced after `V - 1` passes, such a cycle exists.
+
+**Q5. Can Bellman-Ford handle negative edges?**
+
+Yes. Negative edge weights are allowed, provided there is no reachable negative-weight cycle affecting the shortest-path calculation.
+
+**Q6. Can Bellman-Ford detect negative cycles in disconnected components?**
+
+Your implementation detects only negative cycles reachable from the specified source.
+
+For a single-source shortest-path problem, this is the relevant check because an unreachable negative cycle cannot affect the source's distances.
+
+**Q7. Why do we check&#x20;**`dist[u] != INF`**?**
+
+```
+if (dist[u] != INF && dist[u] + w < dist[v])
+```
+
+We must not relax an edge from an unreachable vertex. Otherwise, adding a weight to the infinity sentinel could produce an incorrect result.
+
+**Q8. Does Bellman-Ford work for undirected graphs?**
+
+Yes, if each undirected edge is represented by two directed edges.
+
+However, an undirected negative-weight edge creates a negative cycle because it can be traversed in both directions, producing a negative total weight.
+
+**Q9. What is the difference between an unreachable vertex and a negative cycle?**
+
+- Unreachable vertex: No path exists from the source; its distance remains infinity.
+- Reachable negative cycle: A path can be made arbitrarily cheaper by repeatedly traversing the cycle; the algorithm returns `[-1]` under the GFG convention.
+
+## **9. Interview memory trick**
+
+Remember this Bellman-Ford template:
+
+```
+// 1. Initialize distances
+Arrays.fill(dist, INF);
+dist[src] = 0;
+
+// 2. Relax every edge V-1 times
+for (int i = 0; i < V - 1; i++) {
+
+    for (int[] edge : edges) {
+        int u = edge[0];
+        int v = edge[1];
+        int w = edge[2];
+
+        if (dist[u] != INF &&
+            dist[u] + w < dist[v]) {
+
+            dist[v] = dist[u] + w;
+        }
+    }
+}
+
+// 3. Check for negative cycle
+for (int[] edge : edges) {
+    int u = edge[0];
+    int v = edge[1];
+    int w = edge[2];
+
+    if (dist[u] != INF &&
+        dist[u] + w < dist[v]) {
+
+        return new ArrayList<>(Arrays.asList(-1));
+    }
+}
+```
+
+**Remember these four steps**
+
+1. Initialize all distances to infinity and source distance to zero.
+2. Relax all edges `V - 1` times.
+3. Relax all edges once more to detect a reachable negative cycle.
+4. Return the distance array if no negative cycle exists.
+
+**Final verdict:** Your Bellman-Ford implementation is correct for the standard GFG problem. Its time complexity is \\(O(VE)\\), and its auxiliary space complexity is \\(O(V)\\), excluding the input edge list.
+
+The key pattern to remember is:
+
+**Bellman-Ford =&#x20;**`V - 1`**&#x20;relaxations + one negative-cycle check.**
+
+This algorithm is especially important for negative-weight shortest paths, currency-arbitrage-style cycle detection, and understanding why Dijkstra cannot safely handle negative edge weights.
