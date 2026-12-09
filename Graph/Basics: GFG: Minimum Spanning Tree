@@ -1,0 +1,1626 @@
+# **GFG — Minimum Spanning Tree (MST)**
+
+We’ll cover the approaches from brute force to the most efficient implementations, including Java code, detailed dry runs, explanations, and complexity comparisons. We’ll also explain your Prim's Algorithm code line by line and compare it with Kruskal's Algorithm.
+
+## **1. Understand the problem**
+
+Given a **connected, undirected, weighted graph**, find a spanning tree whose total edge weight is minimum.
+
+A Minimum Spanning Tree (MST) must satisfy three conditions:
+
+1. It connects all vertices.
+2. It contains exactly `V - 1` edges.
+3. It contains no cycle, and its total edge weight is minimum among all possible spanning trees.
+
+### **Example**
+
+Consider this undirected weighted graph:
+
+```
+          4
+      0 ------ 1
+      |       /|
+    1 |    2 / | 1
+      |     /  |
+      2 ------ 3
+             5  \
+                 \ 3
+                  4
+```
+
+Edges:
+
+| Edge  | Weight |
+| ----- | ------ |
+| 0 — 1 | 4      |
+| 0 — 2 | 1      |
+| 1 — 2 | 2      |
+| 1 — 3 | 1      |
+| 2 — 3 | 5      |
+| 3 — 4 | 3      |
+
+One minimum spanning tree is:
+
+```
+0 --1-- 2 --2-- 1 --1-- 3 --3-- 4
+```
+
+Selected edges:
+
+| Edge      | Weight |
+| --------- | ------ |
+| 0 — 2     | 1      |
+| 2 — 1     | 2      |
+| 1 — 3     | 1      |
+| 3 — 4     | 3      |
+| **Total** | **7**  |
+
+Minimum spanning tree weight = 7
+
+Notice that there are five vertices and the MST contains exactly four edges:
+
+\\[ E\_{\text{MST}} = V-1 \\]
+
+### **Important concepts**
+
+| Concept       | Meaning                                               |
+| ------------- | ----------------------------------------------------- |
+| Spanning tree | A connected, acyclic subgraph containing all vertices |
+| MST           | A spanning tree with minimum total edge weight        |
+| Cycle         | A path that returns to an already visited vertex      |
+| PriorityQueue | Helps select the minimum-weight edge efficiently      |
+| DSU           | Helps detect whether adding an edge creates a cycle   |
+
+**Important:** MST is defined for an undirected weighted graph. Negative edge weights are allowed. If the graph is disconnected, a spanning tree does not exist; we can instead find a minimum spanning forest.
+
+## **Approach 1: Brute force — Generate all possible spanning trees**
+
+### **Idea**
+
+The most direct way to find an MST is to generate all possible combinations of `V - 1` edges.
+
+For each combination:
+
+1. Select exactly `V - 1` edges.
+2. Check whether those edges connect all vertices.
+3. Check whether they form a cycle.
+4. If they form a valid spanning tree, calculate their total weight.
+5. Keep the minimum total weight.
+
+A graph with `V` vertices and `E` edges has:
+
+\\[ \binom{E}{V-1} \\]
+
+possible combinations of `V - 1` edges.
+
+We can use DSU to check whether a selected combination forms a tree.
+
+### **Java code**
+
+This version accepts the same adjacency-list format as your Prim's implementation. It assumes the undirected graph stores each edge in both endpoint lists.
+
+```
+import java.util.*;
+
+class Solution {
+
+    static class Edge {
+        int u, v, w;
+
+        Edge(int u, int v, int w) {
+            this.u = u;
+            this.v = v;
+            this.w = w;
+        }
+    }
+
+    static class DSU {
+        int[] parent;
+        int[] size;
+
+        DSU(int n) {
+            parent = new int[n];
+            size = new int[n];
+
+            for (int i = 0; i < n; i++) {
+                parent[i] = i;
+                size[i] = 1;
+            }
+        }
+
+        int find(int x) {
+            if (parent[x] != x) {
+                parent[x] = find(parent[x]);
+            }
+            return parent[x];
+        }
+
+        boolean union(int a, int b) {
+            int pa = find(a);
+            int pb = find(b);
+
+            if (pa == pb) {
+                return false;
+            }
+
+            if (size[pa] < size[pb]) {
+                int temp = pa;
+                pa = pb;
+                pb = temp;
+            }
+
+            parent[pb] = pa;
+            size[pa] += size[pb];
+
+            return true;
+        }
+    }
+
+    long best;
+
+    public int mstBruteForce(
+        ArrayList<ArrayList<ArrayList<Integer>>> adj
+    ) {
+        int V = adj.size();
+
+        if (V == 0) {
+            return -1;
+        }
+
+        List<Edge> edges = new ArrayList<>();
+
+        // Collect each undirected edge only once
+        for (int u = 0; u < V; u++) {
+            for (ArrayList<Integer> edge : adj.get(u)) {
+                int v = edge.get(0);
+                int w = edge.get(1);
+
+                if (u < v) {
+                    edges.add(new Edge(u, v, w));
+                }
+            }
+        }
+
+        best = Long.MAX_VALUE;
+
+        List<Edge> selected = new ArrayList<>();
+
+        generate(
+            edges, 0, V - 1, 0L,
+            selected, V
+        );
+
+        return best == Long.MAX_VALUE ? -1 : (int) best;
+    }
+
+    private void generate(
+        List<Edge> edges,
+        int index,
+        int needed,
+        long sum,
+        List<Edge> selected,
+        int V
+    ) {
+        if (needed == 0) {
+            DSU dsu = new DSU(V);
+
+            for (Edge e : selected) {
+                // A cycle means this is not a spanning tree
+                if (!dsu.union(e.u, e.v)) {
+                    return;
+                }
+            }
+
+            best = Math.min(best, sum);
+            return;
+        }
+
+        if (index == edges.size() ||
+            edges.size() - index < needed) {
+            return;
+        }
+
+        // Include current edge
+        selected.add(edges.get(index));
+
+        generate(
+            edges, index + 1, needed - 1,
+            sum + edges.get(index).w,
+            selected, V
+        );
+
+        selected.remove(selected.size() - 1);
+
+        // Exclude current edge
+        generate(
+            edges, index + 1, needed,
+            sum, selected, V
+        );
+    }
+}
+```
+
+### **Explanation**
+
+**Step 1: Collect all undirected edges**
+
+```
+if (u < v) {
+    edges.add(new Edge(u, v, w));
+}
+```
+
+In an undirected adjacency list, an edge such as `0 — 1` is stored twice:
+
+```
+adj[0] contains [1, weight]
+adj[1] contains [0, weight]
+```
+
+The condition `u < v` keeps only one copy.
+
+**Step 2: Generate combinations**
+
+The recursive method has two choices for every edge:
+
+```
+// Include current edge
+selected.add(edges.get(index));
+
+// Exclude current edge
+```
+
+It generates combinations containing exactly `V - 1` edges.
+
+**Step 3: Check whether the selected edges form a tree**
+
+```
+if (!dsu.union(e.u, e.v)) {
+    return;
+}
+```
+
+If two endpoints already belong to the same component, adding the edge creates a cycle. Reject that combination.
+
+Because we selected exactly `V - 1` edges, if all unions succeed, the selected subgraph is connected and acyclic.
+
+**Step 4: Update the minimum weight**
+
+```
+best = Math.min(best, sum);
+```
+
+Keep the lowest total weight among valid spanning trees.
+
+### **Dry run**
+
+Use this graph:
+
+```
+0 --4-- 1
+|      /|
+1    2  |1
+|  /    |
+2 ------3 --3-- 4
+```
+
+Possible edge combinations contain exactly four edges.
+
+Consider this combination:
+
+```
+0 --1-- 2
+2 --2-- 1
+1 --1-- 3
+3 --3-- 4
+```
+
+DSU processes:
+
+| Edge            | DSU result           | Action |
+| --------------- | -------------------- | ------ |
+| 0 — 2, weight 1 | Different components | Select |
+| 2 — 1, weight 2 | Different components | Select |
+| 1 — 3, weight 1 | Different components | Select |
+| 3 — 4, weight 3 | Different components | Select |
+
+All four edges are accepted.
+
+Total:
+
+```
+1 + 2 + 1 + 3 = 7
+```
+
+The algorithm checks the other combinations as well and keeps the minimum valid spanning-tree weight.
+
+**Answer:&#x20;**`7`
+
+### **Complexity**
+
+- **Time:** Approximately \\(O\left(\binom{E}{V-1}\cdot V\alpha(V)\right)\\), plus combination-generation overhead.
+- **Auxiliary space:** \\(O(E+V)\\) for recursion, selected edges, and DSU.
+
+**Drawback:** The number of combinations can be enormous. We need greedy algorithms to avoid enumerating every possible spanning tree.
+
+## **Approach 2: Prim's Algorithm using Linear Search**
+
+### **Core idea**
+
+Prim's Algorithm builds the MST one vertex at a time.
+
+It maintains a set of vertices already included in the MST.
+
+At each step:
+
+1. Start from vertex `0`.
+2. Find the minimum-weight edge connecting the current MST to an unvisited vertex.
+3. Add that vertex to the MST.
+4. Update the minimum edge cost needed to connect the remaining vertices.
+5. Repeat until all vertices are included.
+
+For each vertex, maintain:
+
+- `key[v]`: Minimum edge weight connecting `v` to the current MST.
+- `visited[v]`: Whether `v` has already been included in the MST.
+
+Unlike Dijkstra, `key[v]` is the weight of a single connecting edge, not the total path distance from the source.
+
+### **Java code**
+
+```
+import java.util.*;
+
+class Solution {
+    public int primMST(
+        ArrayList<ArrayList<ArrayList<Integer>>> adj
+    ) {
+        int V = adj.size();
+
+        if (V == 0) {
+            return 0;
+        }
+
+        int[] key = new int[V];
+        boolean[] visited = new boolean[V];
+
+        Arrays.fill(key, Integer.MAX_VALUE);
+
+        // Start from vertex 0
+        key[0] = 0;
+
+        int mstSum = 0;
+
+        for (int count = 0; count < V; count++) {
+
+            int node = -1;
+            int min = Integer.MAX_VALUE;
+
+            // Find minimum-key unvisited vertex
+            for (int i = 0; i < V; i++) {
+                if (!visited[i] && key[i] < min) {
+                    min = key[i];
+                    node = i;
+                }
+            }
+
+            // Graph is disconnected
+            if (node == -1) {
+                return -1;
+            }
+
+            visited[node] = true;
+            mstSum += key[node];
+
+            // Update neighboring vertices
+            for (ArrayList<Integer> edge : adj.get(node)) {
+                int v = edge.get(0);
+                int wt = edge.get(1);
+
+                if (!visited[v] && wt < key[v]) {
+                    key[v] = wt;
+                }
+            }
+        }
+
+        return mstSum;
+    }
+}
+```
+
+### **Explanation**
+
+**Step 1: Initialize key and visited arrays**
+
+```
+int[] key = new int[V];
+boolean[] visited = new boolean[V];
+
+Arrays.fill(key, Integer.MAX_VALUE);
+```
+
+Initially, no vertex has a known connecting edge.
+
+Therefore, all key values are infinity.
+
+**Step 2: Start from vertex 0**
+
+```
+key[0] = 0;
+```
+
+The first vertex contributes zero weight because no edge is needed to include the starting vertex.
+
+**Step 3: Find the minimum-key unvisited vertex**
+
+```
+if (!visited[i] && key[i] < min) {
+    min = key[i];
+    node = i;
+}
+```
+
+We scan all vertices and select the unvisited vertex with the smallest connecting edge weight.
+
+This is the main operation that costs \\(O(V)\\) per iteration.
+
+**Step 4: Add the selected vertex to the MST**
+
+```
+visited[node] = true;
+mstSum += key[node];
+```
+
+The selected edge weight is added to the MST total.
+
+**Step 5: Update neighboring vertices**
+
+```
+if (!visited[v] && wt < key[v]) {
+    key[v] = wt;
+}
+```
+
+If a cheaper edge connects an unvisited vertex to the current MST, update its key.
+
+### **Detailed dry run**
+
+Graph:
+
+```
+0 --4-- 1
+|      /|
+1    2  |1
+|  /    |
+2 ------3 --3-- 4
+```
+
+Initial state:
+
+```
+key     = [0, INF, INF, INF, INF]
+visited = [false, false, false, false, false]
+mstSum  = 0
+```
+
+**Step 1: Select vertex 0**
+
+Vertex `0` has the minimum key `0`.
+
+Its neighbors:
+
+- `0 — 1`, weight `4`
+- `0 — 2`, weight `1`
+
+Update:
+
+```
+key = [0, 4, 1, INF, INF]
+```
+
+MST:
+
+```
+Selected vertices = {0}
+mstSum = 0
+```
+
+**Step 2: Select vertex 2**
+
+Among unvisited vertices, vertex `2` has the minimum key `1`.
+
+Add its edge with weight `1`.
+
+Its neighbors:
+
+- Vertex `0`: already visited.
+- Vertex `1`: edge weight `2`, better than current key `4`.
+- Vertex `3`: edge weight `5`, better than infinity.
+
+Update:
+
+```
+key = [0, 2, 1, 5, INF]
+mstSum = 1
+```
+
+**Step 3: Select vertex 1**
+
+Vertex `1` has the minimum key `2`.
+
+Its edge with weight `2` is added.
+
+Its neighbors:
+
+- Vertex `0`: visited.
+- Vertex `2`: visited.
+- Vertex `3`: edge weight `1`, better than its current key `5`.
+
+Update:
+
+```
+key = [0, 2, 1, 1, INF]
+mstSum = 3
+```
+
+**Step 4: Select vertex 3**
+
+Vertex `3` has key `1`.
+
+Add it to the MST.
+
+Its neighbor `4` has an edge weight of `3`.
+
+Update:
+
+```
+key = [0, 2, 1, 1, 3]
+mstSum = 4
+```
+
+**Step 5: Select vertex 4**
+
+Vertex `4` has key `3`.
+
+Add it to the MST.
+
+```
+mstSum = 4 + 3 = 7
+```
+
+All vertices have been included.
+
+MST weight = 7
+
+### **Complexity**
+
+- **Time:** \\(O(V^2+E)\\). We scan all vertices `V` times and process adjacency lists. For a simple graph, this is \\(O(V^2)\\).
+- **Auxiliary space:** \\(O(V)\\) for key and visited arrays.
+
+**Drawback:** We repeatedly scan all vertices to find the minimum key. We can optimize this using a PriorityQueue.
+
+## **Approach 3: Prim's Algorithm using PriorityQueue — Your code (most optimal Prim implementation)**
+
+This is your approach and the standard heap-based implementation of Prim's Algorithm.
+
+### **Core idea**
+
+In Approach 2, we find the minimum-key unvisited vertex using a linear scan.
+
+Instead, we use a **Min-Heap (PriorityQueue)**.
+
+The PriorityQueue always gives us the smallest edge weight available for expanding the current MST.
+
+Algorithm:
+
+1. Start from vertex `0`.
+2. Insert `(0, 0)` into the PriorityQueue.
+3. Remove the pair with the smallest weight.
+4. If its vertex is already visited, skip it.
+5. Otherwise, include the vertex and add its weight to the MST total.
+6. Insert all edges leading to unvisited vertices.
+7. Continue until the queue is empty.
+
+### **Your code**
+
+```
+import java.util.*;
+
+class Solution {
+    public int primMST(
+        ArrayList<ArrayList<ArrayList<Integer>>> adj
+    ) {
+        int V = adj.size();
+
+        boolean[] visited = new boolean[V];
+
+        PriorityQueue<int[]> pq =
+            new PriorityQueue<>(
+                (a, b) -> Integer.compare(a[0], b[0])
+            );
+
+        pq.offer(new int[]{0, 0}); // {weight, vertex}
+
+        int mstSum = 0;
+
+        while (!pq.isEmpty()) {
+            int[] curr = pq.poll();
+
+            int wt = curr[0];
+            int u = curr[1];
+
+            if (visited[u]) {
+                continue;
+            }
+
+            visited[u] = true;
+            mstSum += wt;
+
+            for (ArrayList<Integer> edge : adj.get(u)) {
+                int v = edge.get(0);
+                int w = edge.get(1);
+
+                if (!visited[v]) {
+                    pq.offer(new int[]{w, v});
+                }
+            }
+        }
+
+        return mstSum;
+    }
+}
+```
+
+Your code is correct for the standard GFG problem, which assumes the graph is connected.
+
+### **Line-by-line explanation**
+
+**Step 1: Create the visited array**
+
+```
+boolean[] visited = new boolean[V];
+```
+
+It records whether a vertex has already been included in the MST.
+
+**Step 2: Create a Min-Heap**
+
+```
+PriorityQueue<int[]> pq =
+    new PriorityQueue<>(
+        (a, b) -> Integer.compare(a[0], b[0])
+    );
+```
+
+Every array contains:
+
+```
+{weight, vertex}
+```
+
+The comparator sorts entries based on their edge weights.
+
+For example:
+
+```
+{4, 1}
+{1, 2}
+{5, 3}
+```
+
+The queue removes `{1, 2}` first.
+
+**Step 3: Insert the starting vertex**
+
+```
+pq.offer(new int[]{0, 0});
+```
+
+The starting vertex is `0`, and its contribution to the MST is zero because we do not need an edge to include the first vertex.
+
+**Step 4: Remove the minimum-weight entry**
+
+```
+int[] curr = pq.poll();
+
+int wt = curr[0];
+int u = curr[1];
+```
+
+Retrieve the smallest available edge weight and its destination vertex.
+
+**Step 5: Skip already visited vertices**
+
+```
+if (visited[u]) {
+    continue;
+}
+```
+
+This is important because multiple edges may have inserted the same vertex into the PriorityQueue.
+
+Once a vertex is included in the MST, its later entries must be ignored.
+
+**Step 6: Include the vertex and add its edge weight**
+
+```
+visited[u] = true;
+mstSum += wt;
+```
+
+We include this vertex in the MST and add the weight of the edge that brought it into the MST.
+
+**Step 7: Insert its unvisited neighbors**
+
+```
+for (ArrayList<Integer> edge : adj.get(u)) {
+    int v = edge.get(0);
+    int w = edge.get(1);
+
+    if (!visited[v]) {
+        pq.offer(new int[]{w, v});
+    }
+}
+```
+
+Add every edge that connects the newly included vertex to an unvisited vertex.
+
+The heap decides which edge should be considered next.
+
+### **Why don't we update a key array?**
+
+Unlike your Dijkstra implementation, this Prim implementation doesn't maintain a separate `key[]` array.
+
+Instead, it inserts all candidate edges into the PriorityQueue.
+
+If the same vertex appears multiple times, the `visited` check ensures that we include it only once.
+
+This is called a **lazy Prim implementation**.
+
+### **Detailed dry run of your code**
+
+Graph:
+
+```
+0 --4-- 1
+|      /|
+1    2  |1
+|  /    |
+2 ------3 --3-- 4
+```
+
+Edges:
+
+```
+0 — 1 : 4
+0 — 2 : 1
+1 — 2 : 2
+1 — 3 : 1
+2 — 3 : 5
+3 — 4 : 3
+```
+
+We start with:
+
+```
+pq.offer(new int[]{0, 0});
+```
+
+Initial state:
+
+```
+PriorityQueue = [(0,0)]
+visited       = [false,false,false,false,false]
+mstSum        = 0
+```
+
+Pair format:
+
+```
+(weight, vertex)
+```
+
+**Step 1: Process&#x20;**`(0,0)`
+
+Remove:
+
+```
+(0,0)
+```
+
+Vertex `0` is not visited.
+
+Mark it visited:
+
+```
+visited = [true,false,false,false,false]
+mstSum = 0
+```
+
+Its neighbors:
+
+| Neighbor | Weight | Action         |
+| -------- | ------ | -------------- |
+| 1        | 4      | Insert `(4,1)` |
+| 2        | 1      | Insert `(1,2)` |
+
+PriorityQueue:
+
+```
+[(1,2), (4,1)]
+```
+
+**Step 2: Process&#x20;**`(1,2)`
+
+Remove:
+
+```
+(1,2)
+```
+
+Vertex `2` is unvisited.
+
+Mark it visited and add weight `1`.
+
+```
+visited = [true,false,true,false,false]
+mstSum = 1
+```
+
+Neighbors:
+
+| Neighbor | Weight | Action                  |
+| -------- | ------ | ----------------------- |
+| 0        | 1      | Already visited; ignore |
+| 1        | 2      | Insert `(2,1)`          |
+| 3        | 5      | Insert `(5,3)`          |
+
+PriorityQueue:
+
+```
+[(2,1), (4,1), (5,3)]
+```
+
+Notice that vertex `1` already has another entry `(4,1)`. We also inserted a better entry `(2,1)`.
+
+**Step 3: Process&#x20;**`(2,1)`
+
+Remove:
+
+```
+(2,1)
+```
+
+Vertex `1` is not visited.
+
+Add it to the MST:
+
+```
+visited = [true,true,true,false,false]
+mstSum = 1 + 2 = 3
+```
+
+Neighbors:
+
+| Neighbor | Weight | Action          |
+| -------- | ------ | --------------- |
+| 0        | 4      | Already visited |
+| 2        | 2      | Already visited |
+| 3        | 1      | Insert `(1,3)`  |
+
+PriorityQueue:
+
+```
+[(1,3), (4,1), (5,3)]
+```
+
+**Step 4: Process&#x20;**`(1,3)`
+
+Remove:
+
+```
+(1,3)
+```
+
+Vertex `3` is not visited.
+
+Add it to the MST:
+
+```
+visited = [true,true,true,true,false]
+mstSum = 3 + 1 = 4
+```
+
+Neighbors:
+
+| Neighbor | Weight | Action          |
+| -------- | ------ | --------------- |
+| 1        | 1      | Already visited |
+| 2        | 5      | Already visited |
+| 4        | 3      | Insert `(3,4)`  |
+
+PriorityQueue:
+
+```
+[(3,4), (4,1), (5,3)]
+```
+
+**Step 5: Process&#x20;**`(3,4)`
+
+Remove:
+
+```
+(3,4)
+```
+
+Vertex `4` is not visited.
+
+Add it to the MST:
+
+```
+visited = [true,true,true,true,true]
+mstSum = 4 + 3 = 7
+```
+
+Its only neighbor, `3`, is already visited.
+
+PriorityQueue:
+
+```
+[(4,1), (5,3)]
+```
+
+**Step 6: Process&#x20;**`(4,1)`
+
+Remove `(4,1)`.
+
+But vertex `1` is already visited.
+
+```
+if (visited[u]) {
+    continue;
+}
+```
+
+Skip it.
+
+**Step 7: Process&#x20;**`(5,3)`
+
+Vertex `3` is also already visited.
+
+Skip it.
+
+The PriorityQueue becomes empty.
+
+Final MST weight = 7
+
+Selected MST edges:
+
+```
+0 --1-- 2
+2 --2-- 1
+1 --1-- 3
+3 --3-- 4
+```
+
+Total:
+
+```
+1 + 2 + 1 + 3 = 7
+```
+
+### **Why is&#x20;**`visited[u]`**&#x20;important?**
+
+Suppose vertex `1` is discovered twice:
+
+```
+0 → 1 (weight 4)
+2 → 1 (weight 2)
+```
+
+The PriorityQueue may contain:
+
+```
+(4, 1)
+(2, 1)
+```
+
+The smaller entry `(2,1)` is processed first, so vertex `1` enters the MST with weight `2`.
+
+Later, `(4,1)` is removed. Since vertex `1` is already visited, we skip it.
+
+This ensures that every vertex is included only once and that we don't add unnecessary edges to the MST.
+
+### **Complexity**
+
+- **Time:** \\(O(E\log E)\\), commonly written as \\(O(E\log V)\\) for a simple graph.
+- **Auxiliary space:** \\(O(V+E)\\), including the visited array and PriorityQueue.
+
+Why is the PriorityQueue space \\(O(E)\\)? Because multiple candidate edges can be waiting in the queue at the same time.
+
+For a simple graph, \\(E \leq O(V^2)\\), so \\(\log E = O(\log V)\\).
+
+### **A small improvement to your code: Detect disconnected graphs**
+
+Your code starts from vertex `0`. If the graph is disconnected, it processes only the component containing `0` and returns that component's MST weight.
+
+For the standard GFG MST problem, the graph is assumed to be connected, so your code is correct.
+
+For a reusable implementation, we can count visited vertices and return `-1` when not all vertices are reached:
+
+```
+import java.util.*;
+
+class Solution {
+    public int primMST(
+        ArrayList<ArrayList<ArrayList<Integer>>> adj
+    ) {
+        int V = adj.size();
+
+        if (V == 0) {
+            return 0;
+        }
+
+        boolean[] visited = new boolean[V];
+
+        PriorityQueue<int[]> pq =
+            new PriorityQueue<>(
+                (a, b) -> Integer.compare(a[0], b[0])
+            );
+
+        pq.offer(new int[]{0, 0});
+
+        int mstSum = 0;
+        int visitedCount = 0;
+
+        while (!pq.isEmpty()) {
+            int[] curr = pq.poll();
+
+            int wt = curr[0];
+            int u = curr[1];
+
+            if (visited[u]) {
+                continue;
+            }
+
+            visited[u] = true;
+            visitedCount++;
+            mstSum += wt;
+
+            for (ArrayList<Integer> edge : adj.get(u)) {
+                int v = edge.get(0);
+                int w = edge.get(1);
+
+                if (!visited[v]) {
+                    pq.offer(new int[]{w, v});
+                }
+            }
+        }
+
+        // No spanning tree if graph is disconnected
+        return visitedCount == V ? mstSum : -1;
+    }
+}
+```
+
+## **Approach 4: Kruskal's Algorithm + DSU**
+
+Prim and Kruskal both find an MST, but their strategies are different.
+
+### **Core idea**
+
+Prim grows one tree from a starting vertex.
+
+Kruskal builds a forest by selecting the globally smallest edges first.
+
+Algorithm:
+
+1. Collect all graph edges.
+2. Sort edges by increasing weight.
+3. Initialize every vertex as a separate DSU component.
+4. Process edges in sorted order.
+5. If an edge connects two different components, select it and union the components.
+6. If both endpoints are already in the same component, skip the edge because it would create a cycle.
+7. Stop after selecting `V - 1` edges.
+
+**DSU (Disjoint Set Union)** helps us efficiently check whether two vertices belong to the same connected component.
+
+### **Java code**
+
+```
+import java.util.*;
+
+class Solution {
+
+    static class Edge {
+        int u, v, w;
+
+        Edge(int u, int v, int w) {
+            this.u = u;
+            this.v = v;
+            this.w = w;
+        }
+    }
+
+    static class DSU {
+        int[] parent;
+        int[] size;
+
+        DSU(int n) {
+            parent = new int[n];
+            size = new int[n];
+
+            for (int i = 0; i < n; i++) {
+                parent[i] = i;
+                size[i] = 1;
+            }
+        }
+
+        int find(int x) {
+            if (parent[x] != x) {
+                parent[x] = find(parent[x]);
+            }
+
+            return parent[x];
+        }
+
+        boolean union(int a, int b) {
+            int pa = find(a);
+            int pb = find(b);
+
+            if (pa == pb) {
+                return false;
+            }
+
+            // Union by size
+            if (size[pa] < size[pb]) {
+                int temp = pa;
+                pa = pb;
+                pb = temp;
+            }
+
+            parent[pb] = pa;
+            size[pa] += size[pb];
+
+            return true;
+        }
+    }
+
+    public int kruskalMST(
+        ArrayList<ArrayList<ArrayList<Integer>>> adj
+    ) {
+        int V = adj.size();
+
+        if (V == 0) {
+            return 0;
+        }
+
+        List<Edge> edges = new ArrayList<>();
+
+        // Collect each undirected edge once
+        for (int u = 0; u < V; u++) {
+            for (ArrayList<Integer> edge : adj.get(u)) {
+                int v = edge.get(0);
+                int w = edge.get(1);
+
+                if (u < v) {
+                    edges.add(new Edge(u, v, w));
+                }
+            }
+        }
+
+        // Sort edges by weight
+        edges.sort((a, b) -> Integer.compare(a.w, b.w));
+
+        DSU dsu = new DSU(V);
+
+        int mstSum = 0;
+        int edgeCount = 0;
+
+        for (Edge edge : edges) {
+
+            // Select only if it does not create a cycle
+            if (dsu.union(edge.u, edge.v)) {
+
+                mstSum += edge.w;
+                edgeCount++;
+
+                if (edgeCount == V - 1) {
+                    break;
+                }
+            }
+        }
+
+        // Check graph connectivity
+        return edgeCount == V - 1 ? mstSum : -1;
+    }
+}
+```
+
+### **Explanation**
+
+**Step 1: Collect all undirected edges**
+
+```
+for (int u = 0; u < V; u++) {
+    for (ArrayList<Integer> edge : adj.get(u)) {
+        int v = edge.get(0);
+        int w = edge.get(1);
+
+        if (u < v) {
+            edges.add(new Edge(u, v, w));
+        }
+    }
+}
+```
+
+Because an undirected edge appears in both directions in the adjacency list, `u < v` avoids storing it twice.
+
+**Step 2: Sort all edges**
+
+```
+edges.sort((a, b) -> Integer.compare(a.w, b.w));
+```
+
+The smallest-weight edges are processed first.
+
+**Step 3: Initialize DSU**
+
+```
+DSU dsu = new DSU(V);
+```
+
+Initially, every vertex is in its own component.
+
+For five vertices:
+
+```
+{0} {1} {2} {3} {4}
+```
+
+**Step 4: Select an edge if it connects different components**
+
+```
+if (dsu.union(edge.u, edge.v)) {
+    mstSum += edge.w;
+    edgeCount++;
+}
+```
+
+The `union()` operation:
+
+- Returns `true` if the vertices belong to different components and successfully merges them.
+- Returns `false` if they already belong to the same component, meaning the edge would create a cycle.
+
+**Step 5: Stop after selecting&#x20;**`V - 1`**&#x20;edges**
+
+```
+if (edgeCount == V - 1) {
+    break;
+}
+```
+
+A spanning tree with `V` vertices contains exactly `V - 1` edges.
+
+### **Dry run: Same graph**
+
+Edges:
+
+```
+0 — 1 : 4
+0 — 2 : 1
+1 — 2 : 2
+1 — 3 : 1
+2 — 3 : 5
+3 — 4 : 3
+```
+
+**Step 1: Sort edges by weight**
+
+| Order | Edge  | Weight |
+| ----- | ----- | ------ |
+| 1     | 0 — 2 | 1      |
+| 2     | 1 — 3 | 1      |
+| 3     | 1 — 2 | 2      |
+| 4     | 3 — 4 | 3      |
+| 5     | 0 — 1 | 4      |
+| 6     | 2 — 3 | 5      |
+
+**Step 2: Initialize DSU**
+
+```
+{0} {1} {2} {3} {4}
+mstSum = 0
+edgeCount = 0
+```
+
+**Step 3: Process edge&#x20;**`0 — 2`**, weight 1**
+
+They belong to different components.
+
+Select the edge and merge:
+
+```
+{0, 2} {1} {3} {4}
+```
+
+```
+mstSum = 1
+edgeCount = 1
+```
+
+**Step 4: Process edge&#x20;**`1 — 3`**, weight 1**
+
+Different components.
+
+Select and merge:
+
+```
+{0, 2} {1, 3} {4}
+```
+
+```
+mstSum = 2
+edgeCount = 2
+```
+
+**Step 5: Process edge&#x20;**`1 — 2`**, weight 2**
+
+Vertices `1` and `2` belong to different components.
+
+Select and merge:
+
+```
+{0, 1, 2, 3} {4}
+```
+
+```
+mstSum = 4
+edgeCount = 3
+```
+
+**Step 6: Process edge&#x20;**`3 — 4`**, weight 3**
+
+Different components.
+
+Select and merge:
+
+```
+{0, 1, 2, 3, 4}
+```
+
+```
+mstSum = 7
+edgeCount = 4
+```
+
+Since:
+
+```
+V - 1 = 5 - 1 = 4
+```
+
+We stop.
+
+Final MST weight = 7
+
+Selected edges:
+
+```
+0 — 2 (1)
+1 — 3 (1)
+1 — 2 (2)
+3 — 4 (3)
+```
+
+**What about the remaining edges?**
+
+- `0 — 1 (4)`: Both vertices already belong to the same component, so skip it.
+- `2 — 3 (5)`: Both vertices already belong to the same component, so skip it.
+
+Adding either edge would create a cycle.
+
+### **Complexity**
+
+- **Time:** \\(O(E\log E)\\) for sorting, plus \\(O(E\alpha(V))\\) for DSU operations.
+- **Auxiliary space:** \\(O(V+E)\\) for the DSU and edge list.
+
+Kruskal is particularly useful when you already have an edge list.
+
+## **5. Prim's vs. Kruskal's Algorithm**
+
+Both algorithms produce a Minimum Spanning Tree, but their strategies are different.
+
+| Feature             | Prim's Algorithm                                   | Kruskal's Algorithm                 |
+| ------------------- | -------------------------------------------------- | ----------------------------------- |
+| Strategy            | Grow one MST                                       | Build a forest and merge components |
+| Selection           | Minimum edge connecting MST to an unvisited vertex | Globally smallest remaining edge    |
+| Main data structure | PriorityQueue                                      | Sorting + DSU                       |
+| Cycle prevention    | Visited array                                      | DSU                                 |
+| Time complexity     | \\(O(E\log V)\\) for a simple graph                | \\(O(E\log E)\\)                    |
+| Best suited for     | Adjacency-list or matrix graph                     | Edge-list representation            |
+
+### **When should you use each?**
+
+**Prim's Algorithm:**
+
+- When the graph is already represented as an adjacency list.
+- When you want to grow one MST from a starting vertex.
+- When using a PriorityQueue for efficient edge selection.
+
+**Kruskal's Algorithm:**
+
+- When the input is naturally an edge list.
+- When sorting edges is convenient.
+- When you want to use DSU for cycle detection.
+
+Both are standard optimal MST algorithms. Neither is universally faster in every graph representation.
+
+## **6. Prim's Algorithm vs. Dijkstra's Algorithm**
+
+This is a very important interview comparison because both algorithms use a PriorityQueue and look similar in code.
+
+However, their objectives are completely different.
+
+| Feature           | Prim's                                     | Dijkstra's                       |
+| ----------------- | ------------------------------------------ | -------------------------------- |
+| Objective         | Minimum total cost to connect all vertices | Shortest distances from a source |
+| What is selected? | Minimum connecting edge                    | Minimum tentative path distance  |
+| Value stored      | Minimum edge weight to the MST             | Total distance from source       |
+| Cycle handling    | Visited vertices                           | Shortest-distance relaxation     |
+| Negative weights  | Supported                                  | Not supported                    |
+
+### **Example**
+
+Consider:
+
+```
+0 --4-- 1
+|
+1
+|
+2 --2-- 1
+```
+
+**Prim's Algorithm:**
+
+Selects edges:
+
+```
+0 — 2 = 1
+2 — 1 = 2
+```
+
+MST weight:
+
+```
+1 + 2 = 3
+```
+
+**Dijkstra's Algorithm from source 0:**
+
+Calculates shortest distances:
+
+```
+dist[0] = 0
+dist[1] = 3
+dist[2] = 1
+```
+
+The distinction:
+
+- Prim asks: Which minimum-weight edge connects a new vertex to the existing MST?
+- Dijkstra asks: What is the minimum total path distance from the source to this vertex?
+
+**Memory trick:** Prim minimizes the total cost of the tree; Dijkstra minimizes individual source-to-vertex path costs.
+
+## **7. Important edge cases**
+
+| Test case                           | Expected behavior                     |
+| ----------------------------------- | ------------------------------------- |
+| Single vertex, no edges             | MST weight `0`                        |
+| Two connected vertices              | Select their connecting edge          |
+| Multiple edges between two vertices | Choose the cheapest useful edge       |
+| Equal-weight edges                  | Multiple valid MSTs may exist         |
+| Graph with negative edge weights    | Prim and Kruskal still work           |
+| Graph containing cycles             | Avoid unnecessary cycle-forming edges |
+| Disconnected graph                  | No spanning tree exists               |
+| Self-loop                           | Never useful in an MST                |
+
+### **Important note about your Prim code**
+
+Your implementation:
+
+```
+pq.offer(new int[]{0, 0});
+```
+
+starts from vertex `0` and explores only its connected component.
+
+If the graph is disconnected, your code returns the MST weight of that component, not the MST of the entire graph.
+
+The standard GFG MST problem assumes a connected graph, so this is fine for that problem. For a general implementation, use the `visitedCount == V` check shown earlier.
+
+### **Can MST contain negative-weight edges?**
+
+Yes!
+
+For example:
+
+```
+0 --(-2)-- 1
+```
+
+The negative edge is perfectly valid and should be included if it helps produce the minimum total spanning-tree weight.
+
+This is different from Dijkstra, which requires non-negative weights.
+
+## **8. Final complexity comparison**
+
+Let:
+
+- `V` = number of vertices.
+- `E` = number of edges.
+
+| Approach                  | Time complexity                                               | Auxiliary space |
+| ------------------------- | ------------------------------------------------------------- | --------------- |
+| 1. Brute force            | \\(O\left(\binom{E}{V-1}V\alpha(V)\right)\\) approximately    | \\(O(E+V)\\)    |
+| 2. Prim's — Linear search | \\(O(V^2+E)\\)                                                | \\(O(V)\\)      |
+| 3. Prim's — PriorityQueue | \\(O(E\log E)\\), commonly \\(O(E\log V)\\) for simple graphs | \\(O(V+E)\\)    |
+| 4. Kruskal + DSU          | \\(O(E\log E)\\)                                              | \\(O(V+E)\\)    |
+
+The adjacency list is input storage and is excluded from auxiliary space.
+
+## **9. Interview memory trick**
+
+### **Prim's Algorithm**
+
+```
+1. Create a visited array.
+2. Create a Min-Heap.
+3. Insert (0, starting vertex).
+4. While PriorityQueue is not empty:
+      Remove minimum-weight entry.
+
+      If vertex is already visited:
+          Skip it.
+
+      Mark vertex visited.
+      Add edge weight to MST sum.
+
+      Insert edges to unvisited neighbors.
+
+5. Return MST sum.
+```
+
+### **Kruskal's Algorithm**
+
+```
+1. Collect all edges.
+2. Sort edges by increasing weight.
+3. Initialize DSU.
+4. For every edge:
+      If endpoints belong to different components:
+          Select the edge.
+          Union the components.
+          Add its weight.
+5. Stop after V-1 selected edges.
+6. Return MST sum.
+```
+
+Final verdict
+
+Your **Prim's Algorithm using PriorityQueue** is a correct and efficient solution for the standard GFG Minimum Spanning Tree problem.
+
+Remember these important patterns:
+
+- MST → Connect all vertices with minimum total edge weight.
+- Prim's → PriorityQueue + Visited.
+- Kruskal → Sorting + DSU.
+- Cycle prevention in Prim → Visited array.
+- Cycle prevention in Kruskal → DSU.
+- MST contains exactly `V - 1` edges.
+- Negative edge weights are allowed.
+- Dijkstra and MST solve different problems.
+
+**Most important interview takeaway:** Master both Prim's and Kruskal's algorithms. They solve the same MST problem using two different greedy strategies, and both are frequently asked in graph interviews.
