@@ -1,0 +1,1110 @@
+# **LeetCode 1192 — Critical Connections in a Network (Bridges in a Graph)**
+
+We’ll cover the approaches from brute force to the optimal Tarjan's Algorithm, including Java code, detailed dry runs, explanations, and complexity comparisons. We'll also explain your DFS code and an important detail about the `low[]` update.
+
+## **1. Understand the problem**
+
+You are given an undirected, connected graph with `n` vertices and a list of connections.
+
+A connection (edge) is called a **critical connection** or **bridge** if removing it increases the number of connected components in the graph.
+
+In simple words:
+
+**A bridge is an edge that, if removed, disconnects some part of the graph.**
+
+### **Example**
+
+Input:
+
+```
+n = 5;
+
+connections = Arrays.asList(
+    Arrays.asList(0, 1),
+    Arrays.asList(1, 2),
+    Arrays.asList(2, 0),
+    Arrays.asList(1, 3),
+    Arrays.asList(3, 4)
+);
+```
+
+Graph:
+
+```
+       0
+      / \
+     1---2
+     |
+     |
+     3
+     |
+     |
+     4
+```
+
+Let's examine the edges.
+
+- Edge `0 — 1`: Not a bridge. We can still reach `1` from `0` through `0 → 2 → 1`.
+- Edge `1 — 2`: Not a bridge. We can still reach `2` through `2 → 0 → 1`.
+- Edge `2 — 0`: Not a bridge. The other two edges of the triangle provide an alternate path.
+- Edge `1 — 3`: A bridge. Removing it separates vertices `3` and `4` from the rest.
+- Edge `3 — 4`: A bridge. Removing it disconnects vertex `4`.
+
+Expected output
+
+```
+[[3, 1], [4, 3]]
+```
+
+The order of the returned bridges does not matter.
+
+### **Important observation**
+
+An edge that belongs to a cycle cannot be a bridge because the remaining edges of that cycle provide an alternative path.
+
+For example:
+
+```
+0 → 1 → 2 → 0
+```
+
+All three edges belong to a cycle, so none is a bridge.
+
+This observation leads to the optimized solution using DFS and two arrays called `tin[]` and `low[]`.
+
+## **Approach 1: Brute force — Remove every edge and check connectivity**
+
+### **Idea**
+
+We know the definition of a bridge:
+
+An edge is a bridge if removing it disconnects its two endpoints.
+
+Therefore, we can directly implement that definition.
+
+For every edge:
+
+1. Temporarily ignore that edge.
+2. Run BFS or DFS from one of its endpoints.
+3. Check whether the other endpoint is reachable.
+4. If it is not reachable, the edge is a bridge.
+5. Repeat for every edge.
+
+This is the most intuitive solution.
+
+### **Java code**
+
+```
+import java.util.*;
+
+class Solution {
+
+    public List<List<Integer>> criticalConnections(
+        int n, List<List<Integer>> connections
+    ) {
+        // Store {neighbor, edgeId}
+        List<List<int[]>> adj = new ArrayList<>();
+
+        for (int i = 0; i < n; i++) {
+            adj.add(new ArrayList<>());
+        }
+
+        // Build undirected graph
+        for (int i = 0; i < connections.size(); i++) {
+            int u = connections.get(i).get(0);
+            int v = connections.get(i).get(1);
+
+            adj.get(u).add(new int[]{v, i});
+            adj.get(v).add(new int[]{u, i});
+        }
+
+        List<List<Integer>> bridges = new ArrayList<>();
+
+        // Remove each edge one by one
+        for (int i = 0; i < connections.size(); i++) {
+
+            int u = connections.get(i).get(0);
+            int v = connections.get(i).get(1);
+
+            boolean[] visited = new boolean[n];
+            Queue<Integer> q = new ArrayDeque<>();
+
+            q.offer(u);
+            visited[u] = true;
+
+            // BFS while ignoring edge i
+            while (!q.isEmpty()) {
+                int node = q.poll();
+
+                for (int[] edge : adj.get(node)) {
+                    int neighbor = edge[0];
+                    int edgeId = edge[1];
+
+                    // Ignore the removed edge
+                    if (edgeId == i) {
+                        continue;
+                    }
+
+                    if (!visited[neighbor]) {
+                        visited[neighbor] = true;
+                        q.offer(neighbor);
+                    }
+                }
+            }
+
+            // If v is unreachable, this edge is a bridge
+            if (!visited[v]) {
+                bridges.add(Arrays.asList(u, v));
+            }
+        }
+
+        return bridges;
+    }
+}
+```
+
+Notice that we store the `edgeId` in the adjacency list. This allows us to remove exactly one edge, even when the graph contains parallel edges.
+
+### **Explanation**
+
+**Step 1: Build the adjacency list**
+
+```
+adj.get(u).add(new int[]{v, i});
+adj.get(v).add(new int[]{u, i});
+```
+
+We store the neighbor and the original edge index.
+
+**Step 2: Try removing every edge**
+
+```
+for (int i = 0; i < connections.size(); i++)
+```
+
+Each iteration considers one edge as temporarily removed.
+
+**Step 3: Run BFS without that edge**
+
+```
+if (edgeId == i) {
+    continue;
+}
+```
+
+This simulates removing the current edge.
+
+**Step 4: Check connectivity**
+
+```
+if (!visited[v]) {
+    bridges.add(Arrays.asList(u, v));
+}
+```
+
+If the other endpoint cannot be reached, removing this edge disconnected the graph. Therefore, it is a bridge.
+
+### **Dry run**
+
+Graph:
+
+```
+       0
+      / \
+     1---2
+     |
+     3
+     |
+     4
+```
+
+Edges:
+
+```
+0-1
+1-2
+2-0
+1-3
+3-4
+```
+
+We remove each edge one by one.
+
+| Edge removed | Are its endpoints still connected? | Bridge? |
+| ------------ | ---------------------------------- | ------- |
+| 0 — 1        | Yes, through 0 → 2 → 1             | No      |
+| 1 — 2        | Yes, through 1 → 0 → 2             | No      |
+| 2 — 0        | Yes, through 2 → 1 → 0             | No      |
+| 1 — 3        | No                                 | Yes     |
+| 3 — 4        | No                                 | Yes     |
+
+Final answer:
+
+```
+[[1, 3], [3, 4]]
+```
+
+### **Complexity**
+
+Let `V` be the number of vertices and `E` be the number of edges.
+
+- **Time:** \\(O(E(V+E))\\), because we run BFS once for every edge.
+- **Auxiliary space:** \\(O(V+E)\\) for the adjacency list, visited array, and BFS queue (the adjacency list is input-derived storage).
+
+**Drawback:** Running BFS repeatedly is expensive. We can identify all bridges in a single DFS traversal using Tarjan's algorithm.
+
+## **Approach 2: Tarjan's Algorithm — DFS +&#x20;**`tin[]`**&#x20;+&#x20;**`low[]`**&#x20;(most optimal)**
+
+This is the standard optimal solution for LeetCode 1192.
+
+### **Core idea**
+
+Instead of removing every edge and running BFS, we use a single DFS traversal to determine whether an edge has an alternative path.
+
+We maintain two arrays:
+
+**1.&#x20;**`tin[]`**&#x20;— Discovery Time**
+
+`tin[node]` stores the time when DFS first visits a node.
+
+For example:
+
+```
+tin[0] = 1
+tin[1] = 2
+tin[2] = 3
+tin[3] = 4
+```
+
+This represents the order in which DFS discovers the vertices.
+
+**2.&#x20;**`low[]`**&#x20;— Lowest Discovery Time**
+
+`low[node]` stores the earliest discovery time reachable from that node's DFS subtree using:
+
+- Zero or more DFS tree edges downward.
+- At most one back edge to an already visited ancestor.
+
+In simpler words:
+
+`low[node]` tells us how far back in the DFS traversal the current subtree can connect.
+
+### **The most important bridge condition**
+
+Suppose DFS is currently exploring an edge:
+
+```
+node → child
+```
+
+After completely exploring the child's subtree, check:
+
+```
+if (low[child] > tin[node]) {
+    // Bridge found
+}
+```
+
+Why?
+
+If `low[child] > tin[node]`, the child's subtree cannot reach the current node or any ancestor of it using another path.
+
+Therefore, the edge connecting `node` and `child` is the only connection between those two parts of the graph.
+
+Hence, it is a bridge.
+
+### **How do we update&#x20;**`low[]`**?**
+
+There are two important cases.
+
+**Case 1: Neighbor is unvisited**
+
+```
+if (vis[it] == 0) {
+    dfs(it, node, ...);
+
+    low[node] = Math.min(low[node], low[it]);
+}
+```
+
+We explore the child's entire subtree first.
+
+Then we propagate the child's lowest reachable discovery time to the parent.
+
+**Case 2: Neighbor is already visited and is not the parent**
+
+```
+else {
+    low[node] = Math.min(low[node], tin[it]);
+}
+```
+
+This is a back edge to an already visited vertex. We use its discovery time to update the current node's low value.
+
+**Important correction to your code:** In this second case, use `tin[it]` rather than `low[it]`. This is the standard Tarjan low-link update and preserves the correct definition of `low[]`.
+
+### **Your code — corrected version**
+
+Your implementation follows the right Tarjan DFS structure. I've retained your variable names and approach, with the standard `tin[]` correction and a timer reset.
+
+```
+import java.util.*;
+
+class Solution {
+
+    private int timer = 1;
+
+    private void dfs(
+        int node,
+        int parent,
+        int[] vis,
+        ArrayList<ArrayList<Integer>> adj,
+        int[] tin,
+        int[] low,
+        List<List<Integer>> bridges
+    ) {
+        vis[node] = 1;
+
+        tin[node] = low[node] = timer;
+        timer++;
+
+        for (Integer it : adj.get(node)) {
+
+            // Ignore the edge to the parent
+            if (it == parent) {
+                continue;
+            }
+
+            if (vis[it] == 0) {
+
+                dfs(it, node, vis, adj, tin, low, bridges);
+
+                // Update low value using child
+                low[node] = Math.min(low[node], low[it]);
+
+                // Bridge condition
+                if (low[it] > tin[node]) {
+                    bridges.add(Arrays.asList(it, node));
+                }
+
+            } else {
+
+                // Back edge: use discovery time
+                low[node] = Math.min(low[node], tin[it]);
+            }
+        }
+    }
+
+    public List<List<Integer>> criticalConnections(
+        int n, List<List<Integer>> connections
+    ) {
+        timer = 1;
+
+        ArrayList<ArrayList<Integer>> adj =
+            new ArrayList<>();
+
+        for (int i = 0; i < n; i++) {
+            adj.add(new ArrayList<>());
+        }
+
+        // Build undirected graph
+        for (List<Integer> it : connections) {
+            int u = it.get(0);
+            int v = it.get(1);
+
+            adj.get(u).add(v);
+            adj.get(v).add(u);
+        }
+
+        int[] vis = new int[n];
+        int[] tin = new int[n];
+        int[] low = new int[n];
+
+        List<List<Integer>> bridges = new ArrayList<>();
+
+        // Handles all components (LeetCode guarantees connectivity)
+        for (int i = 0; i < n; i++) {
+            if (vis[i] == 0) {
+                dfs(i, -1, vis, adj, tin, low, bridges);
+            }
+        }
+
+        return bridges;
+    }
+}
+```
+
+This assumes the simple undirected graph of LeetCode 1192, which does not contain parallel edges. For a general multigraph with parallel edges, track the parent **edge ID**, rather than skipping every edge whose endpoint equals `parent`.
+
+### **Line-by-line explanation of your code**
+
+**Step 1: Initialize the timer**
+
+```
+private int timer = 1;
+```
+
+This tracks the DFS discovery order.
+
+Whenever we first visit a node, we assign the current timer and increment it.
+
+```
+tin[node] = low[node] = timer;
+timer++;
+```
+
+Initially, a node can reach at least itself, so both values are equal.
+
+**Step 2: Mark the current node visited**
+
+```
+vis[node] = 1;
+```
+
+This prevents revisiting nodes and getting stuck in cycles.
+
+**Step 3: Initialize discovery and low time**
+
+```
+tin[node] = low[node] = timer;
+timer++;
+```
+
+Suppose DFS visits node `0` first.
+
+```
+tin[0] = 1
+low[0] = 1
+```
+
+If it next visits node `1`:
+
+```
+tin[1] = 2
+low[1] = 2
+```
+
+**Step 4: Ignore the parent**
+
+```
+if (it == parent) {
+    continue;
+}
+```
+
+In an undirected graph, every edge is represented in both directions.
+
+For example:
+
+```
+0 — 1
+```
+
+The adjacency list contains:
+
+```
+adj[0] = [1]
+adj[1] = [0]
+```
+
+When DFS goes from `0` to `1`, it will encounter `0` again from node `1`.
+
+That is just the reverse of the tree edge we came from, not a back edge. Therefore, we skip it.
+
+**Step 5: Explore an unvisited neighbor**
+
+```
+if (vis[it] == 0) {
+    dfs(it, node, ...);
+}
+```
+
+This recursively explores the neighbor and its complete DFS subtree.
+
+**Step 6: Update the parent's low value**
+
+```
+low[node] = Math.min(low[node], low[it]);
+```
+
+After the child's DFS finishes, we know the earliest discovery time reachable from its subtree.
+
+We propagate this information to the current node.
+
+**Step 7: Check whether the edge is a bridge**
+
+```
+if (low[it] > tin[node]) {
+    bridges.add(Arrays.asList(it, node));
+}
+```
+
+This is the central condition.
+
+If the child's subtree cannot reach the current node or an ancestor of the current node, the edge is a bridge.
+
+**Step 8: Handle a visited neighbor**
+
+```
+else {
+    low[node] = Math.min(low[node], tin[it]);
+}
+```
+
+This represents a back edge to an already discovered node.
+
+We use `tin[it]` because the back edge directly reaches that vertex. We should not use the neighbor's `low[]` value for this standard update.
+
+## **Detailed dry run of Tarjan's Algorithm**
+
+Use the example:
+
+```
+       0
+      / \
+     1---2
+     |
+     3
+     |
+     4
+```
+
+Edges:
+
+```
+connections = Arrays.asList(
+    Arrays.asList(0, 1),
+    Arrays.asList(1, 2),
+    Arrays.asList(2, 0),
+    Arrays.asList(1, 3),
+    Arrays.asList(3, 4)
+);
+```
+
+Adjacency list:
+
+```
+0 → [1, 2]
+1 → [0, 2, 3]
+2 → [1, 0]
+3 → [1, 4]
+4 → [3]
+```
+
+Initially:
+
+```
+vis = [0, 0, 0, 0, 0]
+tin = [0, 0, 0, 0, 0]
+low = [0, 0, 0, 0, 0]
+
+timer = 1
+bridges = []
+```
+
+### **Step 1: DFS starts from vertex 0**
+
+```
+dfs(0, -1, ...);
+```
+
+Assign:
+
+```
+tin[0] = 1
+low[0] = 1
+```
+
+Because `0` has neighbors `[1, 2]`, we first visit `1`.
+
+### **Step 2: Visit vertex 1**
+
+```
+dfs(1, 0, ...);
+```
+
+Assign:
+
+```
+tin[1] = 2
+low[1] = 2
+```
+
+Neighbors of `1`:
+
+```
+[0, 2, 3]
+```
+
+- `0` is the parent, so skip.
+- `2` is unvisited, so recursively visit `2`.
+
+### **Step 3: Visit vertex 2**
+
+```
+dfs(2, 1, ...);
+```
+
+Assign:
+
+```
+tin[2] = 3
+low[2] = 3
+```
+
+Neighbors:
+
+```
+[1, 0]
+```
+
+- `1` is the parent, so skip.
+- `0` is already visited and is not the parent.
+
+This is a back edge:
+
+```
+2 → 0
+```
+
+Update:
+
+```
+low[2] = Math.min(low[2], tin[0]);
+```
+
+```
+low[2] = min(3, 1)
+       = 1
+```
+
+Now:
+
+```
+tin[2] = 3
+low[2] = 1
+```
+
+Vertex `2` has found a connection back to vertex `0`.
+
+Return to vertex `1`.
+
+### **Step 4: Check edge 1 — 2**
+
+Update the parent's low:
+
+```
+low[1] = Math.min(low[1], low[2]);
+```
+
+```
+low[1] = min(2, 1)
+       = 1
+```
+
+Check the bridge condition:
+
+```
+if (low[2] > tin[1])
+```
+
+```
+1 > 2
+```
+
+False.
+
+Therefore, edge `1 — 2` is not a bridge.
+
+Why? Because node `2`'s subtree can reach node `0` through the back edge `2 — 0`.
+
+**Cycle detected in this DFS subtree**
+
+```
+0 — 1 — 2
+|       |
+└───────┘
+```
+
+Every edge of this cycle has an alternate connection.
+
+Now DFS continues from vertex `1` to its next unvisited neighbor, vertex `3`.
+
+### **Step 5: Visit vertex 3**
+
+```
+dfs(3, 1, ...);
+```
+
+Assign:
+
+```
+tin[3] = 4
+low[3] = 4
+```
+
+Neighbors:
+
+```
+[1, 4]
+```
+
+- `1` is the parent, so skip.
+- `4` is unvisited, so visit it.
+
+### **Step 6: Visit vertex 4**
+
+```
+dfs(4, 3, ...);
+```
+
+Assign:
+
+```
+tin[4] = 5
+low[4] = 5
+```
+
+Its only neighbor is `3`, which is the parent.
+
+So it has no other connection.
+
+DFS returns to vertex `3`.
+
+### **Step 7: Check edge 3 — 4**
+
+Update:
+
+```
+low[3] = Math.min(low[3], low[4]);
+```
+
+```
+low[3] = min(4, 5)
+       = 4
+```
+
+Now check:
+
+```
+if (low[4] > tin[3])
+```
+
+```
+5 > 4
+```
+
+True!
+
+Therefore, edge `3 — 4` is a bridge.
+
+```
+bridges.add(Arrays.asList(4, 3));
+```
+
+Return to vertex `1`.
+
+### **Step 8: Check edge 1 — 3**
+
+Update:
+
+```
+low[1] = Math.min(low[1], low[3]);
+```
+
+```
+low[1] = min(1, 4)
+       = 1
+```
+
+Check:
+
+```
+if (low[3] > tin[1])
+```
+
+```
+4 > 2
+```
+
+True!
+
+Therefore, edge `1 — 3` is also a bridge.
+
+```
+bridges.add(Arrays.asList(3, 1));
+```
+
+Return to vertex `0`.
+
+### **Step 9: Finish DFS at vertex 0**
+
+Update:
+
+```
+low[0] = Math.min(low[0], low[1]);
+```
+
+```
+low[0] = min(1, 1)
+       = 1
+```
+
+Edge `0 — 1` is not a bridge because:
+
+```
+low[1] = 1
+tin[0] = 1
+```
+
+The bridge condition:
+
+```
+1 > 1
+```
+
+is false.
+
+The remaining neighbor `2` is already visited. It is a descendant reached earlier, so the canonical update does not reduce `low[0]`.
+
+### **Final arrays**
+
+**DFS discovery and low values**
+
+| Vertex | `tin[]` | `low[]` |
+| ------ | ------- | ------- |
+| 0      | 1       | 1       |
+| 1      | 2       | 1       |
+| 2      | 3       | 1       |
+| 3      | 4       | 4       |
+| 4      | 5       | 5       |
+
+**Bridges found**
+
+```
+[4, 3]
+[3, 1]
+```
+
+Final output
+
+```
+[[4, 3], [3, 1]]
+```
+
+## **3. Understanding the most important formula**
+
+Remember this condition:
+
+```
+if (low[child] > tin[node]) {
+    // Bridge
+}
+```
+
+Let's understand the three possibilities:
+
+| Condition                 | Meaning                                                       | Is the edge a bridge? |
+| ------------------------- | ------------------------------------------------------------- | --------------------- |
+| `low[child] > tin[node]`  | Child subtree cannot reach the node or an ancestor            | Yes                   |
+| `low[child] == tin[node]` | Child subtree can reach the current node through another edge | No                    |
+| `low[child] < tin[node]`  | Child subtree can reach an ancestor of the current node       | No                    |
+
+Visual examples:
+
+**Case 1: Bridge**
+
+```
+0 — 1 — 2 — 3
+```
+
+There are no alternative connections.
+
+For the edge `1 — 2`:
+
+```
+low[2] = 3
+tin[1] = 2
+
+3 > 2
+```
+
+Therefore, `1 — 2` is a bridge.
+
+**Case 2: Not a bridge — Cycle**
+
+```
+0 — 1
+|   |
+3 — 2
+```
+
+For edge `0 — 1`, the subtree of `1` can reach `0` through another path.
+
+```
+low[1] = 1
+tin[0] = 1
+
+1 > 1  // false
+```
+
+Therefore, it is not a bridge.
+
+**Case 3: Not a bridge — Back edge to an ancestor**
+
+```
+0 — 1 — 2 — 3
+    ^       |
+    |_______|
+```
+
+The edge `3 — 1` provides an alternative path from the subtree of `2` to an ancestor.
+
+For edge `1 — 2`:
+
+```
+low[2] = tin[1]
+```
+
+Since `low[2]` is not greater than `tin[1]`, the edge is not a bridge.
+
+## **4. Complexity comparison**
+
+Let `V` be the number of vertices and `E` the number of connections.
+
+| Approach                  | Time complexity | Auxiliary space | Technique                       |
+| ------------------------- | --------------- | --------------- | ------------------------------- |
+| 1. Remove each edge + BFS | \\(O(E(V+E))\\) | \\(O(V+E)\\)    | Repeated connectivity checking  |
+| 2. Tarjan's Algorithm     | \\(O(V+E)\\)    | \\(O(V+E)\\)    | DFS + discovery time + low-link |
+
+The adjacency list takes \\(O(V+E)\\) storage; the DFS arrays and recursion stack take \\(O(V)\\). The returned bridge list is output space.
+
+Most optimal: Tarjan's Algorithm
+
+It visits every vertex and every edge only a constant number of times.
+
+## **5. Important edge cases**
+
+| Graph                      | Expected bridges | Explanation                           |
+| -------------------------- | ---------------- | ------------------------------------- |
+| Two vertices with one edge | That edge        | Removing it disconnects both vertices |
+| Triangle                   | None             | Every edge has an alternate route     |
+| Square cycle               | None             | Every edge belongs to a cycle         |
+| Straight chain `0-1-2-3`   | All three edges  | Every edge disconnects the chain      |
+| Triangle with a tail       | Tail edges       | Cycle edges are not bridges           |
+| Graph with no cycles       | All edges        | Every edge is a bridge in a forest    |
+
+## **6. Common interview mistakes**
+
+**Mistake 1: Using only&#x20;**`visited[]`**.**
+
+Being visited does not tell us whether an alternate route exists. We need `tin[]` and `low[]` to identify back-edge connections.
+
+**Mistake 2: Checking&#x20;**`low[child] >= tin[node]`**.**
+
+For bridges, the condition must be strictly greater:
+
+```
+low[child] > tin[node]
+```
+
+Equality means the child can reach the current node, so the edge is not a bridge.
+
+**Mistake 3: Updating&#x20;**`low[node]`**&#x20;incorrectly for a visited neighbor.**
+
+Use:
+
+```
+low[node] = Math.min(low[node], tin[it]);
+```
+
+For an already visited non-parent neighbor, use the neighbor's discovery time, not its low value.
+
+**Mistake 4: Forgetting to skip the parent edge.**
+
+In an undirected graph, every tree edge appears in both adjacency lists. We must ignore the edge through which we entered the current node.
+
+**Mistake 5: Starting DFS from only vertex 0 in a general disconnected graph.**
+
+The LeetCode problem guarantees a connected graph, but a generic bridge-finding implementation should run DFS from every unvisited vertex.
+
+**Mistake 6: Not resetting the timer.**
+
+Since `timer` is a class variable, reset it at the beginning of every `criticalConnections()` call.
+
+## **7. Important interview questions**
+
+**Q1. What is a bridge in a graph?**
+
+An edge whose removal increases the number of connected components.
+
+**Q2. What is&#x20;**`tin[]`**?**
+
+The DFS discovery time of a vertex.
+
+**Q3. What is&#x20;**`low[]`**?**
+
+The earliest discovery time reachable from the vertex's DFS subtree through tree edges and at most one back edge.
+
+**Q4. Why do we update the parent using&#x20;**`low[child]`**?**
+
+Because the child's entire subtree may contain an alternative connection to an ancestor. We propagate that information upward.
+
+**Q5. Why use&#x20;**`tin[neighbor]`**&#x20;for an already visited non-parent neighbor?**
+
+Because the direct back edge reaches that neighbor itself. Its discovery time tells us the earliest vertex reached by that edge.
+
+**Q6. Why is the condition&#x20;**`low[child] > tin[parent]`**?**
+
+If the child's lowest reachable discovery time is later than the parent's discovery time, it cannot connect to the parent or any ancestor through another path. Therefore, the connecting tree edge is critical.
+
+**Q7. Can an edge in a cycle be a bridge?**
+
+No. The remaining edges in the cycle always provide an alternative route.
+
+**Q8. Is Tarjan's Algorithm related to articulation points?**
+
+Yes. Both use DFS discovery time and low-link values. The conditions differ:
+
+| Problem                       | Condition                 |
+| ----------------------------- | ------------------------- |
+| Bridge                        | `low[child] > tin[node]`  |
+| Articulation point (non-root) | `low[child] >= tin[node]` |
+
+For the DFS root, articulation-point detection has a separate rule: it is an articulation point if it has more than one DFS child.
+
+## **8. Interview memory trick**
+
+Remember these three lines:
+
+```
+// 1. Discovery time
+tin[node] = low[node] = timer++;
+
+// 2. Update using a DFS child
+low[node] = Math.min(low[node], low[it]);
+
+// 3. Update using an already visited non-parent neighbor
+low[node] = Math.min(low[node], tin[it]);
+```
+
+And the most important condition:
+
+```
+if (low[it] > tin[node]) {
+    bridges.add(Arrays.asList(it, node));
+}
+```
+
+**Tarjan's Bridge-Finding Template**
+
+1. Run DFS and assign `tin[]` and `low[]` values.
+2. Explore every unvisited neighbor recursively.
+3. Propagate `low[child]` to the parent.
+4. Check whether `low[child] > tin[parent]`.
+5. For an already visited non-parent neighbor, update using `tin[neighbor]`.
+6. Repeat DFS for every unvisited component if necessary.
+
+**Final verdict:** Your solution uses the correct optimal algorithm: **Tarjan's DFS for finding bridges**. Remember to use the standard `tin[it]` update for visited neighbors and reset the timer at the start of the method.
+
+The overall time complexity is \\(O(V+E)\\), making it optimal for finding all critical connections in a graph.
