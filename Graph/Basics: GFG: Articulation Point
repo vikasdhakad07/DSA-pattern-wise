@@ -1,0 +1,1690 @@
+# **GFG — Articulation Point in a Graph**
+
+We’ll cover the approaches from brute force to the optimal Tarjan's Algorithm, including Java code, detailed dry runs, explanations, and complexity comparisons. We'll also explain your iterative DFS implementation line by line.
+
+## **1. Understand the problem**
+
+Given an undirected graph with `V` vertices and an edge list, find all **articulation points**.
+
+An articulation point (also called a cut vertex) is a vertex whose removal, along with all its connected edges, increases the number of connected components in the graph.
+
+In simple words:
+
+**A vertex is an articulation point if removing it disconnects some part of the graph.**
+
+### **Example 1**
+
+```
+       0
+      / \
+     1---2
+     |
+     |
+     3
+     |
+     |
+     4
+```
+
+Let's examine the vertices:
+
+- Removing vertex `0`: Vertices `1` and `2` are still connected through their edge. The graph does not become more disconnected.
+- Removing vertex `1`: Vertices `3` and `4` become separated from the triangle. So `1` is an articulation point.
+- Removing vertex `3`: Vertex `4` becomes disconnected. So `3` is an articulation point.
+- Removing vertex `2`: The remaining graph stays connected.
+
+Expected output
+
+```
+[1, 3]
+```
+
+### **Example 2 — No articulation point**
+
+```
+      0
+     / \
+    1---2
+```
+
+This is a triangle.
+
+Removing any one vertex still leaves the other two connected.
+
+Therefore:
+
+```
+[-1]
+```
+
+### **Important observation**
+
+Articulation points are closely related to bridges.
+
+| Concept            | What is removed? | What happens?                            |
+| ------------------ | ---------------- | ---------------------------------------- |
+| Bridge             | An edge          | Number of connected components increases |
+| Articulation point | A vertex         | Number of connected components increases |
+
+Both problems can be solved using DFS discovery times and low-link values (Tarjan's Algorithm).
+
+## **Approach 1: Brute force — Remove each vertex and check connectivity**
+
+### **Idea**
+
+We directly follow the definition of an articulation point.
+
+1. Calculate the original number of connected components.
+2. Remove one vertex temporarily.
+3. Run BFS or DFS on the remaining graph.
+4. Count the connected components again.
+5. If the component count increases, the removed vertex is an articulation point.
+6. Repeat for every vertex.
+
+This works even when the original graph is disconnected.
+
+### **Java code**
+
+```
+import java.util.*;
+
+class Solution {
+
+    public static ArrayList<Integer> articulationPoints(
+        int V, int[][] edges
+    ) {
+        ArrayList<ArrayList<Integer>> adj = new ArrayList<>();
+
+        for (int i = 0; i < V; i++) {
+            adj.add(new ArrayList<>());
+        }
+
+        for (int[] edge : edges) {
+            int u = edge[0];
+            int v = edge[1];
+
+            adj.get(u).add(v);
+            adj.get(v).add(u);
+        }
+
+        // Original connected component count
+        int original = countComponents(V, adj, -1);
+
+        ArrayList<Integer> result = new ArrayList<>();
+
+        // Remove each vertex one by one
+        for (int removed = 0; removed < V; removed++) {
+
+            int components = countComponents(V, adj, removed);
+
+            if (components > original) {
+                result.add(removed);
+            }
+        }
+
+        if (result.isEmpty()) {
+            result.add(-1);
+        }
+
+        return result;
+    }
+
+    private static int countComponents(
+        int V,
+        ArrayList<ArrayList<Integer>> adj,
+        int removed
+    ) {
+        boolean[] visited = new boolean[V];
+        int count = 0;
+
+        for (int i = 0; i < V; i++) {
+
+            if (i == removed || visited[i]) {
+                continue;
+            }
+
+            count++;
+
+            Queue<Integer> q = new ArrayDeque<>();
+            q.offer(i);
+            visited[i] = true;
+
+            while (!q.isEmpty()) {
+                int node = q.poll();
+
+                for (int neighbor : adj.get(node)) {
+
+                    if (neighbor != removed && !visited[neighbor]) {
+                        visited[neighbor] = true;
+                        q.offer(neighbor);
+                    }
+                }
+            }
+        }
+
+        return count;
+    }
+}
+```
+
+### **Explanation**
+
+**Step 1: Build the undirected graph**
+
+```
+adj.get(u).add(v);
+adj.get(v).add(u);
+```
+
+Every undirected edge is represented in both directions.
+
+**Step 2: Count the original components**
+
+```
+int original = countComponents(V, adj, -1);
+```
+
+We pass `-1` because no vertex is removed.
+
+**Step 3: Remove each vertex one by one**
+
+```
+for (int removed = 0; removed < V; removed++)
+```
+
+For each vertex, we calculate the number of components when it is excluded.
+
+**Step 4: Compare component counts**
+
+```
+if (components > original) {
+    result.add(removed);
+}
+```
+
+If removing a vertex increases the number of connected components, that vertex is an articulation point.
+
+**Step 5: Return&#x20;**`-1`**&#x20;if no articulation point exists**
+
+```
+if (result.isEmpty()) {
+    result.add(-1);
+}
+```
+
+This follows the GFG output convention.
+
+### **Dry run**
+
+Graph:
+
+```
+       0
+      / \
+     1---2
+     |
+     3
+     |
+     4
+```
+
+The original graph has:
+
+```
+Original components = 1
+```
+
+Now remove every vertex.
+
+| Removed vertex | Remaining graph components | Articulation point? |
+| -------------- | -------------------------- | ------------------- |
+| 0              | 1                          | No                  |
+| 1              | 2                          | Yes                 |
+| 2              | 1                          | No                  |
+| 3              | 2                          | Yes                 |
+| 4              | 1                          | No                  |
+
+Let's understand two important cases.
+
+**Removing vertex 1:**
+
+```
+Before:
+
+       0
+      / \
+     1---2
+     |
+     3
+     |
+     4
+
+After removing 1:
+
+     0       3
+      \       |
+       2      4
+```
+
+The graph has two components instead of one.
+
+So `1` is an articulation point.
+
+**Removing vertex 3:**
+
+```
+Before:
+
+     3
+     |
+     4
+
+After removing 3:
+
+     4
+```
+
+The remaining graph has two components:
+
+- The triangle containing `0`, `1`, and `2`.
+- The isolated vertex `4`.
+
+So `3` is also an articulation point.
+
+Final answer:
+
+```
+[1, 3]
+```
+
+### **Complexity**
+
+- **Time:** \\(O(V(V+E))\\), because we perform a graph traversal for every vertex.
+- **Auxiliary space:** \\(O(V)\\) for the visited array and queue, excluding the adjacency list.
+
+**Drawback:** We repeatedly run BFS/DFS. We need an approach that identifies all articulation points in a single graph traversal.
+
+## **Approach 2: Recursive DFS + Tarjan's Algorithm**
+
+This is the standard and most important algorithm for articulation points.
+
+### **Core idea**
+
+Use DFS and maintain two arrays:
+
+**1.&#x20;**`disc[]`**&#x20;— Discovery Time**
+
+`disc[node]` stores the time when DFS first visits a node.
+
+Example:
+
+```
+disc[0] = 1
+disc[1] = 2
+disc[2] = 3
+disc[3] = 4
+```
+
+**2.&#x20;**`low[]`**&#x20;— Lowest Discovery Time**
+
+`low[node]` represents the earliest discovery time reachable from the node's DFS subtree using:
+
+- DFS tree edges downward.
+- At most one back edge to an already visited ancestor.
+
+In simple words:
+
+`low[node]` tells us how far back the current subtree can connect in the DFS traversal.
+
+### **Articulation point conditions**
+
+There are two cases.
+
+#### **Case 1: Non-root vertex**
+
+A vertex `u` is an articulation point if it has at least one DFS child `v` such that:
+
+\\[ low[v] \geq disc[u] \\]
+
+Java:
+
+```
+if (low[v] >= disc[u]) {
+    isArticulation[u] = true;
+}
+```
+
+Why does this work?
+
+If `low[v] >= disc[u]`, the subtree rooted at `v` cannot reach an ancestor of `u` using a back edge.
+
+Therefore, after removing `u`, that subtree becomes disconnected from the rest of the graph.
+
+Notice that we use `>=`, not `>`.
+
+If `low[v] == disc[u]`, the subtree can reach `u` itself, but not an ancestor of `u`. Removing `u` still disconnects the subtree.
+
+#### **Case 2: Root vertex**
+
+The root of a DFS tree follows a different condition:
+
+```
+if (childCount > 1) {
+    isArticulation[root] = true;
+}
+```
+
+The root is an articulation point if it has more than one DFS tree child.
+
+Why?
+
+Each DFS child represents a separate branch of the root's DFS tree. Removing the root disconnects these branches from one another.
+
+**Important:** The root condition is based on its number of DFS tree children, not the total number of neighbors.
+
+### **Java code — Recursive Tarjan's Algorithm**
+
+```
+import java.util.*;
+
+class Solution {
+
+    private int timer = 0;
+
+    private void dfs(
+        int node,
+        int parent,
+        int[] disc,
+        int[] low,
+        boolean[] isArticulation,
+        ArrayList<ArrayList<Integer>> adj
+    ) {
+        disc[node] = low[node] = ++timer;
+
+        int childCount = 0;
+
+        for (int neighbor : adj.get(node)) {
+
+            if (neighbor == parent) {
+                continue;
+            }
+
+            if (disc[neighbor] == -1) {
+
+                childCount++;
+
+                dfs(
+                    neighbor, node, disc, low,
+                    isArticulation, adj
+                );
+
+                low[node] = Math.min(
+                    low[node], low[neighbor]
+                );
+
+                // Non-root articulation point
+                if (parent != -1 &&
+                    low[neighbor] >= disc[node]) {
+
+                    isArticulation[node] = true;
+                }
+
+            } else {
+
+                // Back edge
+                low[node] = Math.min(
+                    low[node], disc[neighbor]
+                );
+            }
+        }
+
+        // Root articulation point condition
+        if (parent == -1 && childCount > 1) {
+            isArticulation[node] = true;
+        }
+    }
+
+    public static ArrayList<Integer> articulationPoints(
+        int V, int[][] edges
+    ) {
+        ArrayList<ArrayList<Integer>> adj = new ArrayList<>();
+
+        for (int i = 0; i < V; i++) {
+            adj.add(new ArrayList<>());
+        }
+
+        for (int[] edge : edges) {
+            int u = edge[0];
+            int v = edge[1];
+
+            adj.get(u).add(v);
+            adj.get(v).add(u);
+        }
+
+        Solution sol = new Solution();
+
+        int[] disc = new int[V];
+        int[] low = new int[V];
+
+        Arrays.fill(disc, -1);
+        Arrays.fill(low, -1);
+
+        boolean[] isArticulation = new boolean[V];
+
+        for (int i = 0; i < V; i++) {
+            if (disc[i] == -1) {
+                sol.dfs(
+                    i, -1, disc, low,
+                    isArticulation, adj
+                );
+            }
+        }
+
+        ArrayList<Integer> result = new ArrayList<>();
+
+        for (int i = 0; i < V; i++) {
+            if (isArticulation[i]) {
+                result.add(i);
+            }
+        }
+
+        if (result.isEmpty()) {
+            result.add(-1);
+        }
+
+        return result;
+    }
+}
+```
+
+### **Explanation of important lines**
+
+**Step 1: Assign discovery time**
+
+```
+disc[node] = low[node] = ++timer;
+```
+
+When we first visit a node, we give it a unique discovery time.
+
+Initially, its lowest reachable discovery time is its own discovery time.
+
+**Step 2: Ignore the parent**
+
+```
+if (neighbor == parent) {
+    continue;
+}
+```
+
+The graph is undirected, so every edge appears twice.
+
+We ignore the reverse direction of the DFS tree edge.
+
+**Step 3: Visit an unvisited neighbor**
+
+```
+if (disc[neighbor] == -1) {
+    childCount++;
+
+    dfs(neighbor, node, ...);
+}
+```
+
+This is a DFS tree edge. The neighbor becomes a child of the current node.
+
+**Step 4: Update low after DFS returns**
+
+```
+low[node] = Math.min(low[node], low[neighbor]);
+```
+
+The child's subtree may have reached an earlier ancestor. We propagate that information to the current node.
+
+**Step 5: Check non-root articulation condition**
+
+```
+if (parent != -1 &&
+    low[neighbor] >= disc[node]) {
+    isArticulation[node] = true;
+}
+```
+
+The current node is not the DFS root, and at least one child cannot reach an ancestor of the current node without passing through it.
+
+Therefore, removing the current node disconnects that child's subtree.
+
+**Step 6: Check the root condition**
+
+```
+if (parent == -1 && childCount > 1) {
+    isArticulation[node] = true;
+}
+```
+
+A root with multiple DFS tree children is an articulation point.
+
+**Step 7: Handle disconnected graphs**
+
+```
+for (int i = 0; i < V; i++) {
+    if (disc[i] == -1) {
+        sol.dfs(i, -1, ...);
+    }
+}
+```
+
+This ensures that every connected component is checked.
+
+### **Detailed dry run of recursive Tarjan's Algorithm**
+
+Use this graph:
+
+```
+       0
+      / \
+     1---2
+     |
+     3
+     |
+     4
+```
+
+Adjacency list:
+
+```
+0 → [1, 2]
+1 → [0, 2, 3]
+2 → [1, 0]
+3 → [1, 4]
+4 → [3]
+```
+
+Initially:
+
+```
+disc = [-1, -1, -1, -1, -1]
+low  = [-1, -1, -1, -1, -1]
+isArticulation = [false, false, false, false, false]
+timer = 0
+```
+
+DFS starts at vertex `0`.
+
+**Step 1: Visit vertex 0**
+
+```
+disc[0] = 1
+low[0]  = 1
+```
+
+Its first unvisited neighbor is `1`.
+
+**Step 2: Visit vertex 1**
+
+```
+disc[1] = 2
+low[1]  = 2
+```
+
+Neighbor `0` is the parent, so skip it.
+
+Next, visit vertex `2`.
+
+**Step 3: Visit vertex 2**
+
+```
+disc[2] = 3
+low[2]  = 3
+```
+
+Its neighbors are `[1, 0]`.
+
+- `1` is the parent, so skip it.
+- `0` is already visited and is not the parent.
+
+This is a back edge from `2` to `0`.
+
+Update:
+
+```
+low[2] = Math.min(low[2], disc[0]);
+```
+
+```
+low[2] = min(3, 1) = 1
+```
+
+Now return to vertex `1`.
+
+**Step 4: Process the completed subtree of vertex 2**
+
+Update:
+
+```
+low[1] = Math.min(low[1], low[2]);
+```
+
+```
+low[1] = min(2, 1) = 1
+```
+
+Check whether vertex `1` is an articulation point because of child `2`:
+
+```
+low[2] >= disc[1]
+1 >= 2
+```
+
+False.
+
+So far, vertex `1` is not an articulation point.
+
+Now DFS continues to the next neighbor of `1`, which is `3`.
+
+**Step 5: Visit vertex 3**
+
+```
+disc[3] = 4
+low[3]  = 4
+```
+
+Next, visit vertex `4`.
+
+**Step 6: Visit vertex 4**
+
+```
+disc[4] = 5
+low[4]  = 5
+```
+
+Its only neighbor is `3`, its parent. There are no back edges.
+
+Return to vertex `3`.
+
+**Step 7: Check vertex 3**
+
+Update:
+
+```
+low[3] = Math.min(low[3], low[4]);
+```
+
+```
+low[3] = min(4, 5) = 4
+```
+
+Check:
+
+```
+low[4] >= disc[3]
+5 >= 4
+```
+
+True!
+
+Therefore, vertex `3` is an articulation point.
+
+```
+isArticulation[3] = true;
+```
+
+Why? Removing `3` separates vertex `4` from the rest of the graph.
+
+**Step 8: Return to vertex 1**
+
+Update:
+
+```
+low[1] = Math.min(low[1], low[3]);
+```
+
+```
+low[1] = min(1, 4) = 1
+```
+
+Check:
+
+```
+low[3] >= disc[1]
+4 >= 2
+```
+
+True!
+
+Therefore, vertex `1` is also an articulation point.
+
+```
+isArticulation[1] = true;
+```
+
+Why? Removing `1` disconnects the subtree containing `3` and `4` from the triangle.
+
+**Step 9: Finish vertex 0**
+
+The DFS returns to root `0`.
+
+Vertex `0` has only one DFS tree child (`1`). Its other neighbor (`2`) was already discovered through that child.
+
+Therefore:
+
+```
+childCount = 1
+```
+
+The root condition `childCount > 1` is false.
+
+Vertex `0` is not an articulation point.
+
+### **Final arrays**
+
+**Discovery and low values**
+
+| Vertex | `disc[]` | `low[]` | Articulation? |
+| ------ | -------- | ------- | ------------- |
+| 0      | 1        | 1       | No            |
+| 1      | 2        | 1       | Yes           |
+| 2      | 3        | 1       | No            |
+| 3      | 4        | 4       | Yes           |
+| 4      | 5        | 5       | No            |
+
+**Final result**
+
+```
+[1, 3]
+```
+
+## **Approach 3: Iterative DFS + Tarjan's Algorithm — Your code**
+
+Your supplied code implements Tarjan's Algorithm **without recursion**.
+
+It uses an explicit stack and an additional array `nextNeighborIdx[]` to simulate recursive DFS.
+
+This is particularly useful for graphs that contain very long DFS paths, where recursive DFS could cause `StackOverflowError`.
+
+### **Your code**
+
+```
+import java.util.*;
+
+class Solution {
+
+    static ArrayList<Integer> articulationPoints(
+        int V, int[][] edges
+    ) {
+
+        ArrayList<ArrayList<Integer>> adj = new ArrayList<>();
+
+        for (int i = 0; i < V; i++) {
+            adj.add(new ArrayList<>());
+        }
+
+        for (int[] e : edges) {
+            adj.get(e[0]).add(e[1]);
+            adj.get(e[1]).add(e[0]);
+        }
+
+        int[] disc = new int[V];
+        int[] low = new int[V];
+        int[] parent = new int[V];
+        int[] childCount = new int[V];
+
+        int[] nextNeighborIdx = new int[V];
+
+        boolean[] isArticulation = new boolean[V];
+
+        int timer = 0;
+
+        Arrays.fill(disc, -1);
+        Arrays.fill(parent, -1);
+
+        for (int i = 0; i < V; i++) {
+
+            if (disc[i] == -1) {
+
+                Stack<Integer> stack = new Stack<>();
+
+                stack.push(i);
+                disc[i] = low[i] = ++timer;
+
+                while (!stack.isEmpty()) {
+
+                    int u = stack.peek();
+
+                    ArrayList<Integer> neighbors = adj.get(u);
+
+                    if (nextNeighborIdx[u] < neighbors.size()) {
+
+                        int v = neighbors.get(nextNeighborIdx[u]++);
+
+                        if (v == parent[u]) {
+                            continue;
+                        }
+
+                        if (disc[v] == -1) {
+
+                            // Tree Edge
+                            parent[v] = u;
+                            childCount[u]++;
+
+                            disc[v] = low[v] = ++timer;
+
+                            stack.push(v);
+
+                        } else {
+
+                            // Back Edge
+                            low[u] = Math.min(low[u], disc[v]);
+                        }
+
+                    } else {
+
+                        // Post-order processing (Backtracking)
+                        stack.pop();
+
+                        if (!stack.isEmpty()) {
+
+                            int p = stack.peek();
+
+                            low[p] = Math.min(low[p], low[u]);
+
+                            // Non-root articulation point
+                            if (parent[p] != -1 &&
+                                low[u] >= disc[p]) {
+
+                                isArticulation[p] = true;
+                            }
+                        }
+                    }
+                }
+
+                // Root condition
+                if (childCount[i] > 1) {
+                    isArticulation[i] = true;
+                }
+            }
+        }
+
+        ArrayList<Integer> result = new ArrayList<>();
+
+        for (int i = 0; i < V; i++) {
+            if (isArticulation[i]) {
+                result.add(i);
+            }
+        }
+
+        if (result.isEmpty()) {
+            result.add(-1);
+        }
+
+        return result;
+    }
+}
+```
+
+Your implementation is correct for the standard GFG simple undirected graph input.
+
+### **Why do we need&#x20;**`nextNeighborIdx[]`**?**
+
+This is the most interesting part of your solution.
+
+In recursive DFS, when we make a recursive call, the parent remembers exactly where it stopped in its neighbor loop.
+
+For example:
+
+```
+for (int v : adj.get(u)) {
+    dfs(v);
+}
+```
+
+After `dfs(v)` returns, the parent continues from the next neighbor.
+
+But an iterative stack containing only vertex numbers does not automatically remember this position.
+
+Your code solves this problem using:
+
+```
+int[] nextNeighborIdx = new int[V];
+```
+
+It stores the next neighbor index that must be processed for each vertex.
+
+For example, if:
+
+```
+adj[1] = [0, 2, 3]
+```
+
+Then:
+
+```
+nextNeighborIdx[1] = 0
+```
+
+means we have not processed any neighbors yet.
+
+After examining neighbor `0`:
+
+```
+nextNeighborIdx[1] = 1
+```
+
+When DFS returns to vertex `1`, it resumes at neighbor `2`, rather than starting again from `0`.
+
+Thus, `nextNeighborIdx[]` acts like the instruction pointer of a recursive DFS call.
+
+### **Explanation of your iterative code**
+
+**1. Discovery array**
+
+```
+int[] disc = new int[V];
+Arrays.fill(disc, -1);
+```
+
+`-1` means the vertex has not been visited.
+
+When we discover it, we assign a unique discovery timestamp.
+
+**2. Low array**
+
+```
+int[] low = new int[V];
+```
+
+Stores the earliest discovery time reachable from the vertex's DFS subtree.
+
+**3. Parent array**
+
+```
+int[] parent = new int[V];
+Arrays.fill(parent, -1);
+```
+
+Stores the parent of each vertex in the DFS tree.
+
+The root has parent `-1`.
+
+**4. Child count**
+
+```
+int[] childCount = new int[V];
+```
+
+Counts the number of DFS tree children for each vertex.
+
+This is especially important for checking whether a DFS root is an articulation point.
+
+**5. Neighbor index**
+
+```
+int[] nextNeighborIdx = new int[V];
+```
+
+Stores the next adjacency-list position to examine.
+
+This makes the iterative traversal behave like recursive DFS.
+
+**6. Start DFS for every component**
+
+```
+for (int i = 0; i < V; i++) {
+    if (disc[i] == -1) {
+```
+
+If a vertex is still undiscovered, start a new DFS tree.
+
+**7. Initialize the root**
+
+```
+stack.push(i);
+disc[i] = low[i] = ++timer;
+```
+
+Push the starting vertex and assign its discovery and low values.
+
+**8. Get the current vertex**
+
+```
+int u = stack.peek();
+```
+
+We use `peek()` instead of `pop()` because the current DFS call is still active.
+
+We pop the vertex only after all its neighbors are processed.
+
+**9. Get its next neighbor**
+
+```
+int v = neighbors.get(nextNeighborIdx[u]++);
+```
+
+Read the next neighbor and increment the index immediately.
+
+This ensures that after returning from a recursive-equivalent call, we continue from the correct position.
+
+**10. Skip the parent**
+
+```
+if (v == parent[u]) continue;
+```
+
+The reverse of the DFS tree edge is not considered a back edge.
+
+**11. Discover an unvisited neighbor**
+
+```
+if (disc[v] == -1) {
+
+    parent[v] = u;
+    childCount[u]++;
+
+    disc[v] = low[v] = ++timer;
+
+    stack.push(v);
+}
+```
+
+This is a tree edge.
+
+We record the parent, increment the DFS child count, assign timestamps, and push the child.
+
+**12. Process an already visited neighbor**
+
+```
+else {
+    low[u] = Math.min(low[u], disc[v]);
+}
+```
+
+This accounts for a back edge and updates the low value.
+
+**13. Postorder processing**
+
+```
+stack.pop();
+
+if (!stack.isEmpty()) {
+    int p = stack.peek();
+
+    low[p] = Math.min(low[p], low[u]);
+}
+```
+
+This section is extremely important.
+
+When the current node `u` has processed all of its neighbors, we remove it from the stack.
+
+The new stack top is its parent `p`.
+
+Just like recursive DFS returning from a child, we propagate:
+
+```
+low[p] = Math.min(low[p], low[u]);
+```
+
+Then check whether the parent is an articulation point:
+
+```
+if (parent[p] != -1 && low[u] >= disc[p]) {
+    isArticulation[p] = true;
+}
+```
+
+**14. Root condition**
+
+```
+if (childCount[i] > 1) {
+    isArticulation[i] = true;
+}
+```
+
+After finishing an entire DFS component, check its root separately.
+
+A root is an articulation point only when it has more than one DFS tree child.
+
+**15. Generate the result**
+
+```
+for (int i = 0; i < V; i++) {
+    if (isArticulation[i]) {
+        result.add(i);
+    }
+}
+```
+
+The loop visits vertices in ascending order, so the output is sorted.
+
+If no articulation point exists:
+
+```
+if (result.isEmpty()) {
+    result.add(-1);
+}
+```
+
+GFG expects `[-1]`.
+
+### **Detailed dry run of your iterative code**
+
+We will use the same graph:
+
+```
+       0
+      / \
+     1---2
+     |
+     3
+     |
+     4
+```
+
+Adjacency list:
+
+```
+0 → [1, 2]
+1 → [0, 2, 3]
+2 → [1, 0]
+3 → [1, 4]
+4 → [3]
+```
+
+Initially:
+
+```
+disc = [-1, -1, -1, -1, -1]
+low  = [ 0,  0,  0,  0,  0]
+parent = [-1, -1, -1, -1, -1]
+
+childCount = [0, 0, 0, 0, 0]
+nextNeighborIdx = [0, 0, 0, 0, 0]
+
+timer = 0
+```
+
+The DFS starts from vertex `0`.
+
+**Step 1: Discover vertex 0**
+
+```
+stack.push(0);
+disc[0] = low[0] = ++timer;
+```
+
+```
+disc[0] = 1
+low[0] = 1
+Stack = [0]
+```
+
+**Step 2: Discover vertex 1 from vertex 0**
+
+The first neighbor of `0` is `1`.
+
+```
+parent[1] = 0;
+childCount[0]++;
+disc[1] = low[1] = ++timer;
+stack.push(1);
+```
+
+State:
+
+```
+disc = [1, 2, -1, -1, -1]
+low  = [1, 2,  0,  0,  0]
+
+childCount = [1, 0, 0, 0, 0]
+Stack = [0, 1]
+```
+
+**Step 3: Discover vertex 2 from vertex 1**
+
+At vertex `1`, neighbor `0` is its parent, so skip it.
+
+Its next neighbor is `2`, which is unvisited.
+
+```
+disc[2] = 3
+low[2] = 3
+parent[2] = 1
+childCount[1] = 1
+Stack = [0, 1, 2]
+```
+
+**Step 4: Process the back edge from 2 to 0**
+
+Neighbors of `2` are `[1, 0]`.
+
+- `1` is the parent, so skip.
+- `0` is already visited and is not the parent.
+
+Update:
+
+```
+low[2] = Math.min(low[2], disc[0]);
+```
+
+```
+low[2] = min(3, 1) = 1
+```
+
+Now:
+
+```
+disc = [1, 2, 3, -1, -1]
+low  = [1, 2, 1,  0,  0]
+```
+
+The subtree rooted at `2` can reach vertex `0` through the back edge `2 — 0`.
+
+**Step 5: Finish vertex 2 and return to vertex 1**
+
+All neighbors of `2` are processed.
+
+```
+stack.pop();
+int p = stack.peek();
+```
+
+The popped vertex is `2`, and its parent is `1`.
+
+Update:
+
+```
+low[1] = Math.min(low[1], low[2]);
+```
+
+```
+low[1] = min(2, 1) = 1
+```
+
+Check the articulation condition for vertex `1`:
+
+```
+low[2] >= disc[1]
+1 >= 2
+```
+
+False.
+
+So vertex `1` is not yet marked as an articulation point.
+
+**Step 6: Discover vertex 3 from vertex 1**
+
+The next neighbor of `1` is `3`.
+
+```
+disc[3] = 4
+low[3] = 4
+parent[3] = 1
+childCount[1] = 2
+Stack = [0, 1, 3]
+```
+
+**Step 7: Discover vertex 4 from vertex 3**
+
+Vertex `3` has neighbors `[1, 4]`.
+
+- `1` is the parent.
+- `4` is unvisited.
+
+Discover `4`:
+
+```
+disc[4] = 5
+low[4] = 5
+parent[4] = 3
+childCount[3] = 1
+Stack = [0, 1, 3, 4]
+```
+
+**Step 8: Finish vertex 4 and return to vertex 3**
+
+Vertex `4` has only its parent as a neighbor.
+
+After popping `4`, the current parent is `3`.
+
+Update:
+
+```
+low[3] = Math.min(low[3], low[4]);
+```
+
+```
+low[3] = min(4, 5) = 4
+```
+
+Check:
+
+```
+low[4] >= disc[3]
+5 >= 4
+```
+
+True!
+
+Therefore:
+
+```
+isArticulation[3] = true;
+```
+
+Vertex `3` is an articulation point.
+
+**Step 9: Finish vertex 3 and return to vertex 1**
+
+Update:
+
+```
+low[1] = Math.min(low[1], low[3]);
+```
+
+```
+low[1] = min(1, 4) = 1
+```
+
+Check:
+
+```
+low[3] >= disc[1]
+4 >= 2
+```
+
+True!
+
+Therefore:
+
+```
+isArticulation[1] = true;
+```
+
+Vertex `1` is also an articulation point.
+
+**Step 10: Finish vertex 1 and return to vertex 0**
+
+Update:
+
+```
+low[0] = min(low[0], low[1])
+       = min(1, 1)
+       = 1
+```
+
+The non-root condition is not applied to vertex `0` because:
+
+```
+parent[0] == -1
+```
+
+**Step 11: Finish vertex 0**
+
+The next neighbor of `0` is `2`, which is already visited.
+
+Its discovery time is greater than `low[0]`, so the low value remains `1`.
+
+Now the stack is empty.
+
+Check the root condition:
+
+```
+if (childCount[0] > 1)
+```
+
+But:
+
+```
+childCount[0] = 1
+```
+
+Therefore, vertex `0` is not an articulation point.
+
+### **Final dry-run result**
+
+**Final arrays**
+
+| Vertex | `disc[]` | `low[]` | `childCount[]` | Articulation? |
+| ------ | -------- | ------- | -------------- | ------------- |
+| 0      | 1        | 1       | 1              | No            |
+| 1      | 2        | 1       | 2              | Yes           |
+| 2      | 3        | 1       | 0              | No            |
+| 3      | 4        | 4       | 1              | Yes           |
+| 4      | 5        | 5       | 0              | No            |
+
+**Final answer**
+
+```
+[1, 3]
+```
+
+## **4. Why does the root need a separate condition?**
+
+This is one of the most frequently asked interview questions.
+
+For a normal vertex, we use:
+
+```
+low[child] >= disc[node]
+```
+
+But this condition cannot be directly used for the DFS root.
+
+Consider:
+
+### **Root with one DFS child**
+
+```
+    0
+    |
+    1
+   / \
+  2   3
+```
+
+DFS tree:
+
+```
+0 → 1
+    / \
+   2   3
+```
+
+Root `0` has only one DFS tree child: `1`.
+
+Removing `0` does not split the remaining vertices into multiple components. Thus, `0` is not an articulation point.
+
+### **Root with two DFS children**
+
+```
+      0
+     / \
+    1   2
+```
+
+If `0` is removed, vertices `1` and `2` become disconnected.
+
+So `0` is an articulation point.
+
+The condition is:
+
+```
+if (parent[root] == -1 && childCount[root] > 1) {
+    isArticulation[root] = true;
+}
+```
+
+**Memory trick:**
+
+- Non-root: At least one child must satisfy `low[child] >= disc[node]`.
+- Root: Must have more than one DFS tree child.
+
+## **5. Difference between Bridge and Articulation Point**
+
+Since you have studied Critical Connections in a Network (LeetCode 1192), remember this comparison.
+
+| Feature                | Bridge                      | Articulation Point         |
+| ---------------------- | --------------------------- | -------------------------- |
+| What is removed?       | Edge                        | Vertex                     |
+| Purpose                | Detect critical connections | Detect critical vertices   |
+| DFS arrays             | `tin[]`, `low[]`            | `disc[]`, `low[]`          |
+| Non-root condition     | `low[child] > tin[node]`    | `low[child] >= disc[node]` |
+| Root special condition | No separate root condition  | More than one DFS child    |
+| Complexity             | \\(O(V+E)\\)                | \\(O(V+E)\\)               |
+
+The most important difference is the comparison operator:
+
+```
+// Bridge
+low[child] > tin[node]
+
+// Articulation point
+low[child] >= disc[node]
+```
+
+Why the difference?
+
+If the child subtree can reach the current node itself, the edge connecting them is not a bridge because there is an alternate route between its endpoints.
+
+But removing the current node still disconnects that child subtree from the rest of the graph.
+
+## **6. Complexity comparison of all approaches**
+
+Let:
+
+- `V` = number of vertices.
+- `E` = number of edges.
+
+| Approach                                 | Time complexity | Auxiliary space | Main idea                       |
+| ---------------------------------------- | --------------- | --------------- | ------------------------------- |
+| 1. Brute force: remove each vertex + BFS | \\(O(V(V+E))\\) | \\(O(V)\\)      | Repeated connectivity checking  |
+| 2. Recursive Tarjan DFS                  | \\(O(V+E)\\)    | \\(O(V)\\)      | Discovery time + low-link       |
+| 3. Iterative Tarjan DFS (your code)      | \\(O(V+E)\\)    | \\(O(V)\\)      | Explicit stack + neighbor index |
+
+All three implementations require an adjacency list of \\(O(V+E)\\) storage, which is separate from auxiliary space.
+
+Recommended: Tarjan's Algorithm
+
+Your iterative implementation and recursive Tarjan implementation have the same asymptotic complexity.
+
+**Which should you use?**
+
+- Recursive Tarjan: Simpler, more commonly expected in interviews.
+- Iterative Tarjan: Useful for deep graphs where recursion may cause `StackOverflowError`.
+
+## **7. Important edge cases**
+
+| Test case                  | Expected output           | Reason                                                                |
+| -------------------------- | ------------------------- | --------------------------------------------------------------------- |
+| Single vertex, no edges    | `[-1]`                    | No articulation point                                                 |
+| Two vertices with one edge | `[-1]`                    | Removing either leaves one connected component                        |
+| Triangle                   | `[-1]`                    | Every vertex can be removed without disconnecting the remaining graph |
+| Straight chain `0-1-2-3`   | `[1, 2]`                  | Removing either internal vertex disconnects the chain                 |
+| Star graph with center `0` | `[0]`                     | Removing center separates all leaves                                  |
+| Square cycle               | `[-1]`                    | No critical vertex                                                    |
+| Disconnected graph         | Depends on its components | Check all DFS trees                                                   |
+
+## **8. Important interview questions**
+
+**Q1. What is an articulation point?**
+
+A vertex whose removal increases the number of connected components in an undirected graph.
+
+**Q2. What is&#x20;**`disc[]`**?**
+
+The DFS discovery time of every vertex.
+
+**Q3. What is&#x20;**`low[]`**?**
+
+The earliest discovery time reachable from the vertex's DFS subtree using tree edges and a back edge.
+
+**Q4. Why do we use&#x20;**`low[child] >= disc[node]`**?**
+
+Because if the child's subtree cannot reach an ancestor of the current node, removing the current node disconnects that subtree.
+
+**Q5. Why is the root condition different?**
+
+The root has no parent or ancestor. Its removal disconnects the DFS tree only if it has more than one DFS tree child.
+
+**Q6. Why do we use&#x20;**`>=`**&#x20;for articulation points but&#x20;**`>`**&#x20;for bridges?**
+
+An alternate route to the parent itself is sufficient to prevent an edge from being a bridge, but not sufficient to prevent the parent vertex from being an articulation point.
+
+**Q7. Can a disconnected graph have articulation points?**
+
+Yes. We must run DFS from every unvisited vertex to find articulation points in all connected components.
+
+**Q8. What is the difference between your iterative code and recursive DFS?**
+
+Recursive DFS automatically remembers the current neighbor-loop position through the call stack. Your iterative code uses `nextNeighborIdx[]` to remember that position explicitly.
+
+**Q9. Why do we update the parent's low value after popping a child?**
+
+Because the child's DFS is now complete. Only now do we know the earliest discovery time reachable from its entire subtree.
+
+**Q10. Does your code handle parallel edges?**
+
+The supplied code skips the parent using:
+
+```
+if (v == parent[u]) continue;
+```
+
+This is correct for a simple undirected graph, as used in the standard version of this problem. If parallel edges are allowed, you must identify the parent by edge ID rather than parent vertex, because a second edge to the parent can be a legitimate back edge.
+
+## **9. Interview memory trick**
+
+Remember these three important rules:
+
+**Rule 1: Discovery and low initialization**
+
+```
+disc[node] = low[node] = ++timer;
+```
+
+**Rule 2: Update after DFS returns from a child**
+
+```
+low[node] = Math.min(low[node], low[child]);
+```
+
+**Rule 3: Articulation point condition**
+
+```
+if (parent[node] != -1 &&
+    low[child] >= disc[node]) {
+    isArticulation[node] = true;
+}
+```
+
+And always remember the root exception:
+
+```
+if (parent[root] == -1 && childCount[root] > 1) {
+    isArticulation[root] = true;
+}
+```
+
+**Tarjan's Articulation Point Template**
+
+1. Build the undirected adjacency list.
+2. Initialize `disc[]` with `-1` and initialize `low[]`.
+3. Run DFS from each unvisited vertex.
+4. Assign discovery and low times when visiting a vertex.
+5. For a tree child, propagate `low[child]` to its parent.
+6. Check `low[child] >= disc[parent]` for non-root articulation points.
+7. For each DFS root, check whether its DFS child count is greater than one.
+8. Collect all articulation points in ascending order; return `[-1]` if none exist.
+
+Final verdict
+
+Your iterative DFS implementation is a correct and efficient implementation of **Tarjan's Articulation Point Algorithm** for the standard GFG graph constraints.
+
+It achieves:
+
+- **Time:** \\(O(V+E)\\)
+- **Auxiliary space:** \\(O(V)\\)
+
+The most important concepts to master are `disc[]`, `low[]`, `nextNeighborIdx[]`, the non-root condition `low[child] >= disc[node]`, and the special root condition `childCount > 1`.
+
+**Connection to remember:** Bridge finding (LeetCode 1192) and Articulation Point use the same DFS low-link technique. The main difference is the condition: `>` for bridges and `>=` for non-root articulation points.
