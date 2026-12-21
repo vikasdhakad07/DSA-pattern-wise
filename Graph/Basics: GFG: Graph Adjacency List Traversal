@@ -1,0 +1,960 @@
+# **GFG – Graph Adjacency List Traversal (Java)**
+
+
+
+Complete DSA Notes
+
+GFG
+
+Java
+
+
+
+This topic covers graph representation using an adjacency list, graph traversal, all important approaches, dry runs, Java implementations, complexities, and common interview questions.
+
+# **1. Problem statement**
+
+**Problem:** Given an undirected graph with `V` vertices and `edges[][]` representing connections, construct and return its adjacency list.
+
+Each edge `[u, v]` means:
+
+- There is an edge from `u` to `v`.
+- There is an edge from `v` to `u` because the graph is undirected.
+
+**Example:**
+
+```
+V = 5
+
+edges = {
+    {0, 1},
+    {0, 4},
+    {1, 2},
+    {1, 3},
+    {1, 4},
+    {2, 3},
+    {3, 4}
+}
+```
+
+Expected adjacency list:
+
+```
+0 -> 1, 4
+1 -> 0, 2, 3, 4
+2 -> 1, 3
+3 -> 1, 2, 4
+4 -> 0, 1, 3
+```
+
+# **2. Graph representation**
+
+A graph consists of:
+
+- **Vertices (V):** Nodes of the graph.
+- **Edges (E):** Connections between nodes.
+- **Directed graph:** Edges have a direction.
+- **Undirected graph:** Edges have no direction.
+
+[Graph Representation:  Adjacency List vs Adjacency Matrix](https://images.openai.com/static-rsc-4/XHPgYh8QT94Y53TbcLx_RGWxv2hohc9zXlmA5IBKvEX0PEsd-69zhytKh8wKDWY7d_bJ-V3VwpjTW--AT39ZDmFD7j9Dca1AqcDmj2yIrZuld3J-zr3q5eHuWaU0bX7QXShKvFwUy6UB0CVb_kSQmb1_9wxhLgWNj8IZ-u3yGDE?purpose=inline)
+
+[itsvinayak.hashnode.dev](https://itsvinayak.hashnode.dev/graph-representation-adjacency-list-vs-adjacency-matrix?utm_source=chatgpt.com)
+
+## **Types of graph representation**
+
+There are two major ways to represent a graph.
+
+### **A. Adjacency matrix**
+
+A 2D array of size `V × V`.
+
+If an edge exists between `u` and `v`, store `1`; otherwise store `0`.
+
+Example:
+
+```
+    0 1 2 3
+0   0 1 0 1
+1   1 0 1 0
+2   0 1 0 1
+3   1 0 1 0
+```
+
+Java code:
+
+```
+int[][] adj = new int[V][V];
+
+for (int[] edge : edges) {
+    int u = edge[0];
+    int v = edge[1];
+
+    adj[u][v] = 1;
+    adj[v][u] = 1;
+}
+```
+
+Complexity:
+
+- Space: `O(V²)`
+- Adding an edge: `O(1)`
+- Checking an edge: `O(1)`
+
+### **B. Adjacency list**
+
+Each vertex maintains a list of its connected vertices.
+
+Example:
+
+```
+0 -> [1, 3]
+1 -> [0, 2]
+2 -> [1, 3]
+3 -> [0, 2]
+```
+
+Java representation:
+
+```
+ArrayList<ArrayList<Integer>> adj =
+    new ArrayList<>();
+```
+
+Complexity:
+
+- Space: `O(V + E)`
+- Adding an edge: `O(1)` amortized
+- Checking an edge: `O(degree of vertex)`
+
+
+
+Most commonly used
+
+&#x20;Adjacency lists are preferred for sparse graphs.
+
+
+
+# **3. Approach 1 – Using nested ArrayList (GFG expected approach)**
+
+This is the approach used in your provided code.
+
+Recommended
+
+## **Java code**
+
+```
+
+class Solution {
+    public ArrayList<ArrayList<Integer>> printGraph(
+        int V, int[][] edges) {
+
+        ArrayList<ArrayList<Integer>> adj =
+            new ArrayList<>();
+
+        // Step 1: Create V empty lists
+        for (int i = 0; i < V; i++) {
+            adj.add(new ArrayList<Integer>());
+        }
+
+        // Step 2: Add edges
+        for (int[] edge : edges) {
+
+            int u = edge[0];
+            int v = edge[1];
+
+            adj.get(u).add(v);
+            adj.get(v).add(u);
+        }
+
+        // Step 3: Return adjacency list
+        return adj;
+    }
+}
+
+```
+
+## **Explanation line by line**
+
+**Step 1:**
+
+```
+ArrayList<ArrayList<Integer>> adj =
+    new ArrayList<>();
+```
+
+Creates an outer ArrayList.
+
+Initially:
+
+```
+adj = []
+```
+
+**Step 2:**
+
+```
+for (int i = 0; i < V; i++) {
+    adj.add(new ArrayList<Integer>());
+}
+```
+
+Creates one empty inner list for every vertex.
+
+If `V = 4`:
+
+```
+adj = [
+    [],
+    [],
+    [],
+    []
+]
+```
+
+**Step 3:**
+
+```
+for (int[] edge : edges)
+```
+
+Iterates over every edge.
+
+For example:
+
+```
+edge = [0, 1]
+```
+
+**Step 4:**
+
+```
+int u = edge[0];
+int v = edge[1];
+```
+
+Extracts the two connected vertices.
+
+**Step 5:**
+
+```
+adj.get(u).add(v);
+adj.get(v).add(u);
+```
+
+Adds the connection in both directions because the graph is undirected.
+
+**Step 6:**
+
+```
+return adj;
+```
+
+Returns the completed adjacency list.
+
+## **Dry run**
+
+Input:
+
+```
+V = 4
+
+edges = {
+    {0, 1},
+    {0, 2},
+    {1, 2},
+    {2, 3}
+}
+```
+
+**Step 1: Initialize**
+
+```
+adj = [
+    [],
+    [],
+    [],
+    []
+]
+```
+
+**Step 2: Process edge [0, 1]**
+
+```
+adj.get(0).add(1);
+adj.get(1).add(0);
+```
+
+Result:
+
+```
+0 -> [1]
+1 -> [0]
+2 -> []
+3 -> []
+```
+
+**Step 3: Process edge [0, 2]**
+
+```
+adj.get(0).add(2);
+adj.get(2).add(0);
+```
+
+Result:
+
+```
+0 -> [1, 2]
+1 -> [0]
+2 -> [0]
+3 -> []
+```
+
+**Step 4: Process edge [1, 2]**
+
+```
+0 -> [1, 2]
+1 -> [0, 2]
+2 -> [0, 1]
+3 -> []
+```
+
+**Step 5: Process edge [2, 3]**
+
+```
+0 -> [1, 2]
+1 -> [0, 2]
+2 -> [0, 1, 3]
+3 -> [2]
+```
+
+**Final adjacency list**
+
+```
+0 -> [1, 2]
+1 -> [0, 2]
+2 -> [0, 1, 3]
+3 -> [2]
+```
+
+## **Complexity analysis**
+
+Let:
+
+- `V` = Number of vertices.
+- `E` = Number of edges.
+
+| Operation                | Complexity   |
+| ------------------------ | ------------ |
+| Creating V lists         | O(V)         |
+| Processing edges         | O(E)         |
+| Returning adjacency list | O(1)         |
+| Total time               | **O(V + E)** |
+| Space                    | **O(V + E)** |
+
+Note: The space includes the adjacency lists and their stored edge entries.
+
+# **4. Approach 2 – Using LinkedList**
+
+Instead of storing every vertex's neighbours in an ArrayList, we can use LinkedList.
+
+## **Java code**
+
+```
+
+class Solution {
+    public ArrayList<LinkedList<Integer>> printGraph(
+        int V, int[][] edges) {
+
+        ArrayList<LinkedList<Integer>> adj =
+            new ArrayList<>();
+
+        for (int i = 0; i < V; i++) {
+            adj.add(new LinkedList<>());
+        }
+
+        for (int[] edge : edges) {
+            int u = edge[0];
+            int v = edge[1];
+
+            adj.get(u).add(v);
+            adj.get(v).add(u);
+        }
+
+        return adj;
+    }
+}
+
+```
+
+**Explanation:**
+
+- Outer ArrayList stores vertices.
+- Each LinkedList stores neighbouring vertices.
+- Both directions are added for an undirected graph.
+
+**Complexity:**
+
+- Time: `O(V + E)`
+- Space: `O(V + E)`
+
+Note: This is an alternative representation, but its return type will not match the exact GFG method signature in your question.
+
+# **5. Approach 3 – Using Array of ArrayLists**
+
+Here, instead of an outer ArrayList, we use an array.
+
+## **Java code**
+
+```
+
+class Solution {
+
+    public ArrayList<Integer>[] printGraph(
+        int V, int[][] edges) {
+
+        ArrayList<Integer>[] adj =
+            new ArrayList[V];
+
+        // Initialize every list
+        for (int i = 0; i < V; i++) {
+            adj[i] = new ArrayList<>();
+        }
+
+        // Add edges
+        for (int[] edge : edges) {
+
+            int u = edge[0];
+            int v = edge[1];
+
+            adj[u].add(v);
+            adj[v].add(u);
+        }
+
+        return adj;
+    }
+}
+
+```
+
+**Difference:**
+
+```
+adj.get(u).add(v);
+```
+
+In nested ArrayList.
+
+```
+adj[u].add(v);
+```
+
+In array of ArrayLists.
+
+Both represent the same graph.
+
+Complexity:
+
+- Time: `O(V + E)`
+- Space: `O(V + E)`
+
+# **6. Directed vs Undirected graph**
+
+This is a very important interview concept.
+
+## **Undirected graph**
+
+For an edge `[u, v]`:
+
+```
+adj.get(u).add(v);
+adj.get(v).add(u);
+```
+
+Example:
+
+```
+0 ---- 1
+```
+
+Adjacency list:
+
+```
+0 -> [1]
+1 -> [0]
+```
+
+## **Directed graph**
+
+For an edge `[u, v]`, only add:
+
+```
+adj.get(u).add(v);
+```
+
+Example:
+
+```
+0 ----> 1
+```
+
+Adjacency list:
+
+```
+0 -> [1]
+1 -> []
+```
+
+**Remember:**
+
+| Graph type | Edge insertion             |
+| ---------- | -------------------------- |
+| Undirected | Both directions            |
+| Directed   | Only u to v                |
+| Weighted   | Store neighbour and weight |
+
+# **7. Approach 4 – Weighted graph using adjacency list**
+
+When edges have weights, we need to store both the neighbour and the weight.
+
+Example:
+
+```
+0 --5-- 1
+0 --3-- 2
+1 --7-- 2
+```
+
+Java code:
+
+```
+
+class Solution {
+
+    public ArrayList<ArrayList<int[]>> buildGraph(
+        int V, int[][] edges) {
+
+        ArrayList<ArrayList<int[]>> adj =
+            new ArrayList<>();
+
+        for (int i = 0; i < V; i++) {
+            adj.add(new ArrayList<>());
+        }
+
+        for (int[] edge : edges) {
+
+            int u = edge[0];
+            int v = edge[1];
+            int wt = edge[2];
+
+            adj.get(u).add(new int[]{v, wt});
+            adj.get(v).add(new int[]{u, wt});
+        }
+
+        return adj;
+    }
+}
+
+```
+
+Example output:
+
+```
+0 -> [(1,5), (2,3)]
+1 -> [(0,5), (2,7)]
+2 -> [(0,3), (1,7)]
+```
+
+For directed weighted graphs, insert only one direction.
+
+# **8. Graph traversal – BFS**
+
+Now that we know how to create an adjacency list, the next important topic is graph traversal.
+
+BFS means Breadth First Search.
+
+It visits nodes level by level using a Queue.
+
+[Breadth-First Search (BFS) in Java: Learn with Practical Examples | by Robin Viktorsson | May, 2026 | Medium](https://images.openai.com/static-rsc-4/u3YWiVTCuAU3Ubt_La_iq9ImNe3wroCAZnWxwrzMsMMB27Rzgd3Ylm7pP9Pbf04q_htMKiriQOuYgTafm-ligaMjzEGQwSwCUpSrKt6RrTiyrEvcBIznPqgzBZqc_Cecx4KQn_HAyVZJQ4yYpnxMUF9SntaEebpE9DbCwiif0hQ?purpose=inline)
+
+[medium.com](https://medium.com/%40robinviktorsson/breadth-first-search-bfs-in-java-learn-with-practical-examples-9801a76ba137?utm_source=chatgpt.com)
+
+## **BFS Java code**
+
+```
+
+class Solution {
+
+    public ArrayList<Integer> bfsOfGraph(
+        int V, ArrayList<ArrayList<Integer>> adj) {
+
+        ArrayList<Integer> ans = new ArrayList<>();
+
+        boolean[] visited = new boolean[V];
+
+        Queue<Integer> q = new LinkedList<>();
+
+        // Starting node
+        q.add(0);
+        visited[0] = true;
+
+        while (!q.isEmpty()) {
+
+            int node = q.poll();
+
+            ans.add(node);
+
+            for (int neighbour : adj.get(node)) {
+
+                if (!visited[neighbour]) {
+
+                    visited[neighbour] = true;
+                    q.add(neighbour);
+                }
+            }
+        }
+
+        return ans;
+    }
+}
+
+```
+
+## **BFS dry run**
+
+Input graph:
+
+```
+0 -> [1, 2]
+1 -> [0, 3]
+2 -> [0, 4]
+3 -> [1]
+4 -> [2]
+```
+
+Start node = `0`.
+
+| Step | Removed from queue | Queue after processing | Visited       |
+| ---- | ------------------ | ---------------------- | ------------- |
+| 1    | 0                  | 1, 2                   | 0, 1, 2       |
+| 2    | 1                  | 2, 3                   | 0, 1, 2, 3    |
+| 3    | 2                  | 3, 4                   | 0, 1, 2, 3, 4 |
+| 4    | 3                  | 4                      | All           |
+| 5    | 4                  | Empty                  | All           |
+
+Final BFS:
+
+```
+[0, 1, 2, 3, 4]
+```
+
+**Why mark visited when inserting into the queue?**
+
+To avoid inserting the same vertex multiple times when multiple vertices connect to it.
+
+Complexity:
+
+- Time: `O(V + E)`
+- Space: `O(V)`
+
+# **9. Graph traversal – DFS**
+
+DFS means Depth First Search.
+
+It explores as far as possible along one path before backtracking.
+
+[DFS. Depth-First Search (DFS) is a method… | by Emad Mohamed | May, 2026 | Medium](https://images.openai.com/static-rsc-4/JEOooWWnHxpKQgYuQ5KobmStoY1vMUMJMzpUev81LgkkmJ5A0jKLWuPwCmiduzeR9R3Ogb3_h0bUM4GezNtvgADGIHDegf0xFJrUOdQuzTz5HPLu3zTSo9eW4WgYwrd6UcNHNmoV6qjNqbuD75oAiU4vi141cg-wVBNS-GKAMVI?purpose=inline)
+
+[medium.com](https://medium.com/%40emad-mohamed/dfs-9657e2521739?utm_source=chatgpt.com)
+
+## **Approach 1: DFS using recursion**
+
+```
+
+class Solution {
+
+    public ArrayList<Integer> dfsOfGraph(
+        int V, ArrayList<ArrayList<Integer>> adj) {
+
+        ArrayList<Integer> ans = new ArrayList<>();
+
+        boolean[] visited = new boolean[V];
+
+        dfs(0, adj, visited, ans);
+
+        return ans;
+    }
+
+    private void dfs(
+        int node,
+        ArrayList<ArrayList<Integer>> adj,
+        boolean[] visited,
+        ArrayList<Integer> ans) {
+
+        visited[node] = true;
+
+        ans.add(node);
+
+        for (int neighbour : adj.get(node)) {
+
+            if (!visited[neighbour]) {
+
+                dfs(neighbour, adj, visited, ans);
+            }
+        }
+    }
+}
+
+```
+
+## **DFS dry run**
+
+Input:
+
+```
+0 -> [1, 2]
+1 -> [0, 3]
+2 -> [0, 4]
+3 -> [1]
+4 -> [2]
+```
+
+Start = `0`.
+
+Execution:
+
+```
+DFS(0)
+  |
+  -> DFS(1)
+       |
+       -> DFS(3)
+            |
+            -> Backtrack to 1
+       |
+       -> Backtrack to 0
+  |
+  -> DFS(2)
+       |
+       -> DFS(4)
+            |
+            -> Backtrack to 2
+       |
+       -> Backtrack to 0
+```
+
+Final traversal:
+
+```
+[0, 1, 3, 2, 4]
+```
+
+The exact traversal depends on the order of neighbours in the adjacency list.
+
+## **Approach 2: DFS using Stack**
+
+```
+
+class Solution {
+
+    public ArrayList<Integer> dfs(
+        int V, ArrayList<ArrayList<Integer>> adj) {
+
+        ArrayList<Integer> ans = new ArrayList<>();
+
+        boolean[] visited = new boolean[V];
+
+        Stack<Integer> st = new Stack<>();
+
+        st.push(0);
+        visited[0] = true;
+
+        while (!st.isEmpty()) {
+
+            int node = st.pop();
+
+            ans.add(node);
+
+            for (int i = adj.get(node).size() - 1;
+                 i >= 0; i--) {
+
+                int neighbour = adj.get(node).get(i);
+
+                if (!visited[neighbour]) {
+
+                    visited[neighbour] = true;
+                    st.push(neighbour);
+                }
+            }
+        }
+
+        return ans;
+    }
+}
+
+```
+
+Note: Iterative DFS can produce a different traversal order from recursive DFS depending on when vertices are marked visited and how neighbours are pushed.
+
+Complexity:
+
+- Time: `O(V + E)`
+- Space: `O(V)`
+
+# **10. Disconnected graph traversal**
+
+Important interview question!
+
+Consider:
+
+```
+0 ---- 1
+
+2 ---- 3
+
+4
+```
+
+There are three disconnected components.
+
+If we start BFS or DFS only from node `0`, we cannot visit every vertex.
+
+**Solution:** Run traversal from every unvisited vertex.
+
+## **DFS for disconnected graph**
+
+```
+class Solution {
+
+    public ArrayList<Integer> dfsDisconnected(
+        int V, ArrayList<ArrayList<Integer>> adj) {
+
+        ArrayList<Integer> ans = new ArrayList<>();
+
+        boolean[] visited = new boolean[V];
+
+        for (int i = 0; i < V; i++) {
+
+            if (!visited[i]) {
+
+                dfs(i, adj, visited, ans);
+            }
+        }
+
+        return ans;
+    }
+
+    private void dfs(
+        int node,
+        ArrayList<ArrayList<Integer>> adj,
+        boolean[] visited,
+        ArrayList<Integer> ans) {
+
+        visited[node] = true;
+        ans.add(node);
+
+        for (int neighbour : adj.get(node)) {
+
+            if (!visited[neighbour]) {
+                dfs(neighbour, adj, visited, ans);
+            }
+        }
+    }
+}
+```
+
+Complexity: `O(V + E)`.
+
+# **11. Important Java concepts used in this problem**
+
+| Java syntax                     | Meaning                             |
+| ------------------------------- | ----------------------------------- |
+| `ArrayList<ArrayList<Integer>>` | 2D dynamic list                     |
+| `new ArrayList<>()`             | Creates an ArrayList                |
+| `adj.add()`                     | Adds an element to outer list       |
+| `adj.get(i)`                    | Gets inner list at index i          |
+| `adj.get(i).add(x)`             | Adds x to vertex i's neighbour list |
+| `int[] edge`                    | Stores one edge                     |
+| `edges.length`                  | Number of edges                     |
+| `edge[0]`                       | First vertex                        |
+| `edge[1]`                       | Second vertex                       |
+| `for (int[] edge : edges)`      | Enhanced for loop                   |
+
+## **Most important difference**
+
+```
+adj.add(new ArrayList<>());
+```
+
+Creates a new empty list for a vertex.
+
+```
+adj.get(u).add(v);
+```
+
+Adds vertex `v` to the existing list of vertex `u`.
+
+These two statements perform completely different operations.
+
+# **12. Common mistakes in GFG**
+
+1. Forgetting to initialize all `V` inner lists.
+2. Using `adj.add(v)` instead of `adj.get(u).add(v)`.
+3. Adding only one direction for an undirected graph.
+4. Confusing vertex count `V` with edge count `E`.
+5. Using adjacency matrix instead of adjacency list.
+6. Forgetting the return statement.
+7. Starting BFS/DFS without marking the starting node visited.
+8. Assuming traversal order is always unique.
+
+# **13. Interview revision – Important questions**
+
+Q1. Why do we create V empty ArrayLists?Q2. Why do we add edges in both directions?Q3. What happens if we don't initialize inner lists?Q4. What is the complexity of adjacency list construction?Q5. Can an adjacency list contain duplicate neighbours?Q6. How do you represent a self-loop?Q7. Which data structure is used in BFS?Q8. Which data structure is used in iterative DFS?
+
+# **14. Practice problems – GFG and LeetCode**
+
+After understanding adjacency lists, solve these problems in order:
+
+| Problem                          | Platform      | Concept              |
+| -------------------------------- | ------------- | -------------------- |
+| BFS of Graph                     | GFG           | BFS                  |
+| DFS of Graph                     | GFG           | DFS                  |
+| Number of Provinces              | LeetCode 547  | Connected components |
+| Find if Path Exists in Graph     | LeetCode 1971 | BFS/DFS              |
+| Number of Islands                | LeetCode 200  | Grid DFS/BFS         |
+| Detect Cycle in Undirected Graph | GFG           | BFS/DFS              |
+| Rotten Oranges                   | LeetCode 994  | Multi-source BFS     |
+| Course Schedule                  | LeetCode 207  | Topological sorting  |
+
+# **15. Final revision cheat sheet**
+
+**Adjacency List – Undirected Graph**
+
+```
+ArrayList<ArrayList<Integer>> adj =
+    new ArrayList<>();
+
+for (int i = 0; i < V; i++) {
+    adj.add(new ArrayList<>());
+}
+
+for (int[] edge : edges) {
+    int u = edge[0];
+    int v = edge[1];
+
+    adj.get(u).add(v);
+    adj.get(v).add(u);
+}
+```
+
+| Concept          | Remember            |
+| ---------------- | ------------------- |
+| BFS              | Queue               |
+| DFS              | Stack / Recursion   |
+| Undirected       | Add both directions |
+| Directed         | Add one direction   |
+| Adjacency list   | O(V + E) space      |
+| Adjacency matrix | O(V²) space         |
+| BFS complexity   | O(V + E)            |
+| DFS complexity   | O(V + E)            |
+
+**Most important takeaway:** Your original GFG code is the standard and recommended solution for constructing an adjacency list of an undirected, unweighted graph. Master that implementation first, then BFS and DFS become much easier because both use the same adjacency list.
