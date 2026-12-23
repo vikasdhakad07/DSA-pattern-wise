@@ -1,0 +1,553 @@
+# **GFG: BFS of Graph (Breadth-First Search)**
+
+
+
+GFG / Graph / Easy
+
+Java
+
+
+
+## **1. Problem statement**
+
+Given a connected, undirected graph with `V` vertices represented using an adjacency list `adj[][]`, perform **Breadth-First Search (BFS)** starting from vertex `0`.
+
+Return the BFS traversal of the graph.
+
+**BFS follows:** Level-by-level traversal using a Queue (FIFO).
+
+### **Example**
+
+[BFS in C++: Breadth-First Search Algorithm & Program](https://images.openai.com/static-rsc-4/Re3fL9u7Ap3RKFdxjOLWzmprBkm33xD3XO3aYkqD_I5mdLo4YdJDn_oEKcfK6LQ2hC4axjT2xcCOWfXLjJJGJHDBfZ_CpXqH7T5BfoSAFZVLBmt9BKnhTwFUMOdrNH-3CpZdxQBVRg38oMpnIAi0fVwT_eheQqfXG8IuvPShjP4?purpose=inline)
+
+[favtutor.com](https://favtutor.com/blogs/bfs-breadth-first-search-cpp?utm_source=chatgpt.com)
+
+**Input:**
+
+```java
+V = 5
+adj = [[1, 2],
+       [0, 3, 4],
+       [0],
+       [1],
+       [1]]
+```
+
+**Output:**
+
+```java
+[0, 1, 2, 3, 4]
+```
+
+**Explanation:**
+
+- Start from vertex `0`.
+- Visit its neighbours `1` and `2`.
+- Visit the unvisited neighbours of `1`: `3` and `4`.
+- Vertex `2` has no unvisited neighbours.
+- Traversal is complete.
+
+## **2. BFS intuition**
+
+BFS explores the graph level by level.
+
+[Breadth-First Search (BFS) in Java: Learn with Practical Examples | by Robin Viktorsson | May, 2026 | Medium](https://images.openai.com/static-rsc-4/u3YWiVTCuAU3Ubt_La_iq9ImNe3wroCAZnWxwrzMsMMB27Rzgd3Ylm7pP9Pbf04q_htMKiriQOuYgTafm-ligaMjzEGQwSwCUpSrKt6RrTiyrEvcBIznPqgzBZqc_Cecx4KQn_HAyVZJQ4yYpnxMUF9SntaEebpE9DbCwiif0hQ?purpose=inline)
+
+[medium.com](https://medium.com/%40robinviktorsson/breadth-first-search-bfs-in-java-learn-with-practical-examples-9801a76ba137?utm_source=chatgpt.com)
+
+| Level | Vertices |
+| ----- | -------- |
+| 0     | 0        |
+| 1     | 1, 2     |
+| 2     | 3, 4     |
+
+**Important data structures:**
+
+1. Queue: Maintains the order of vertices to visit.
+2. Visited array: Prevents revisiting vertices.
+3. ArrayList: Stores the final BFS traversal.
+
+## **3. Approach 1: Standard BFS using Queue (Optimal)**
+
+This is the standard approach expected in GFG.
+
+### **Java code**
+
+```java
+class Solution {
+    public ArrayList<Integer> bfs(ArrayList<ArrayList<Integer>> adj) {
+
+        int V = adj.size();
+
+        ArrayList<Integer> al = new ArrayList<>();
+
+        boolean ans[] = new boolean[V + 1];
+
+        Queue<Integer> q = new LinkedList<>();
+
+        ans[0] = true;
+        q.add(0);
+
+        while (!q.isEmpty()) {
+
+            int u = q.poll();
+
+            al.add(u);
+
+            for (int i : adj.get(u)) {
+
+                if (ans[i] == false) {
+
+                    ans[i] = true;
+                    q.add(i);
+                }
+            }
+        }
+
+        return al;
+    }
+}
+```
+
+Your code: Correct for the GFG connected graph problem
+
+### **Dry run of your code**
+
+Consider:
+
+```java
+adj = [
+    [1, 2],
+    [0, 3, 4],
+    [0],
+    [1],
+    [1]
+]
+```
+
+**Initialisation:**
+
+```java
+V = 5;
+
+al = [];
+
+ans = [true, false, false, false, false];
+
+q = [0];
+```
+
+Here:
+
+- `al` = BFS traversal.
+- `ans` = visited array.
+- `q` = queue.
+
+### **Step-by-step dry run**
+
+**Step 1: Remove 0**
+
+Current node = 0
+
+Neighbours: 1, 2
+
+- Add `0` to answer.
+- Visit `1` and `2`.
+
+  Queue: [1, 2]
+
+  Answer: [0]
+
+**Step 2: Remove 1**
+
+Current node = 1
+
+- Add `1` to answer.
+- Neighbour `0` is already visited.
+- Visit `3` and `4`.
+
+  Queue: [2, 3, 4]
+
+  Answer: [0, 1]
+
+**Step 3: Remove 2**
+
+Current node = 2
+
+- Add `2` to answer.
+- Neighbour `0` is already visited.
+
+  Queue: [3, 4]
+
+  Answer: [0, 1, 2]
+
+**Step 4: Remove 3**
+
+Current node = 3
+
+- Add `3` to answer.
+- Neighbour `1` is already visited.
+
+  Queue: [4]
+
+  Answer: [0, 1, 2, 3]
+
+**Step 5: Remove 4**
+
+Current node = 4
+
+- Add `4` to answer.
+- Neighbour `1` is already visited.
+
+  Queue: []
+
+  Answer: [0, 1, 2, 3, 4]
+
+**Final output**
+
+Completed
+
+```java
+[0, 1, 2, 3, 4]
+```
+
+### **Dry run table (quick revision)**
+
+| Iteration | Removed | Added to queue | Queue after |
+| --------- | ------- | -------------- | ----------- |
+| 1         | 0       | 1, 2           | [1, 2]      |
+| 2         | 1       | 3, 4           | [2, 3, 4]   |
+| 3         | 2       | None           | [3, 4]      |
+| 4         | 3       | None           | [4]         |
+| 5         | 4       | None           | []          |
+
+## **4. Why mark visited when adding to Queue?**
+
+This is one of the most important BFS concepts.
+
+Correct:
+
+```java
+if (!visited[i]) {
+    visited[i] = true;
+    q.add(i);
+}
+```
+
+Incorrect:
+
+```java
+if (!visited[i]) {
+    q.add(i);
+    visited[i] = true;
+}
+```
+
+Why?
+
+In a graph, multiple vertices can have the same neighbour.
+
+For example:
+
+[Euler circuit and Path | Practice | GeeksforGeeks](https://images.openai.com/static-rsc-4/lvXfVE-0FX_LXU5Ny-ket72CfWeQ1F0mPjj6cwHcMn6kw_PjrUbN72AvQU93YDiLTB9TesJWHXhIoUthZYAOqriqplyRNoiatJNwQn2Y_9PHddNfVegMekDRGm4EO-pUxXWlhFrLy30ekOSSiaVJJzDySRfu2NGqg4EvHBk6Qjc?purpose=inline)
+
+[geeksforgeeks.org](https://www.geeksforgeeks.org/problems/euler-circuit-and-path/1?utm_source=chatgpt.com)
+
+Suppose vertex `1` and vertex `2` both connect to `3`.
+
+If you mark visited only when removing from the queue, both `1` and `2` can add `3` to the queue.
+
+Therefore, **mark visited immediately when inserting into the queue.**
+
+This prevents duplicate queue entries.
+
+## **5. Approach 2: BFS using ArrayDeque**
+
+`ArrayDeque` can be used instead of `LinkedList` as a Queue implementation.
+
+It is generally a good choice for queue operations in Java.
+
+### **Code**
+
+```java
+class Solution {
+    public ArrayList<Integer> bfs(ArrayList<ArrayList<Integer>> adj) {
+
+        int V = adj.size();
+
+        ArrayList<Integer> ans = new ArrayList<>();
+
+        boolean[] visited = new boolean[V];
+
+        Queue<Integer> q = new ArrayDeque<>();
+
+        visited[0] = true;
+        q.offer(0);
+
+        while (!q.isEmpty()) {
+
+            int node = q.poll();
+
+            ans.add(node);
+
+            for (int neighbour : adj.get(node)) {
+
+                if (!visited[neighbour]) {
+
+                    visited[neighbour] = true;
+                    q.offer(neighbour);
+                }
+            }
+        }
+
+        return ans;
+    }
+}
+```
+
+**Dry run:** Exactly the same as Approach 1.
+
+The difference is only the Queue implementation:
+
+| LinkedList             | ArrayDeque                     |
+| ---------------------- | ------------------------------ |
+| Implements Queue       | Implements Queue               |
+| Supports null elements | Does not support null          |
+| More general-purpose   | Efficient for queue operations |
+| More object overhead   | Usually lower overhead         |
+
+## **6. Approach 3: BFS for a disconnected graph**
+
+Your current code assumes that all vertices are reachable from vertex `0`.
+
+What if the graph is disconnected?
+
+Example:
+
+[Find Number Of Provinces. Graph data structures are crucial for… | by I_Am_A009 | Medium](https://images.openai.com/static-rsc-4/brEBJY-5bJuGAWZVKFJAOrTv1GYykHmWwnpQVQ3tza4RjEhuuwLLeA_7cJrVt9k2vl7KG2W2sQvKOhraYobHQlGv-OYmasKZUW-4OM2wa9mVjbs8Z8nGz7DS7YnDbkpgfOkxA2BX8O7CpxeGPFGWZQluALWL8AlTc3S2_jxb8s0?purpose=inline)
+
+[medium.com](https://medium.com/%40arjunblog009/find-number-of-provinces-f5ef32d41146?utm_source=chatgpt.com)
+
+```java
+adj = [
+    [1],
+    [0, 2],
+    [1],
+    [4],
+    [3],
+    []
+]
+```
+
+Starting from `0`, normal BFS visits only:
+
+```java
+[0, 1, 2]
+```
+
+But vertices `3`, `4`, and `5` remain unvisited.
+
+To traverse the entire disconnected graph, use an outer loop.
+
+### **Java code**
+
+```java
+class Solution {
+
+    public ArrayList<Integer> bfs(ArrayList<ArrayList<Integer>> adj) {
+
+        int V = adj.size();
+
+        ArrayList<Integer> ans = new ArrayList<>();
+
+        boolean[] visited = new boolean[V];
+
+        Queue<Integer> q = new LinkedList<>();
+
+        for (int start = 0; start < V; start++) {
+
+            if (!visited[start]) {
+
+                visited[start] = true;
+                q.add(start);
+
+                while (!q.isEmpty()) {
+
+                    int node = q.poll();
+
+                    ans.add(node);
+
+                    for (int neighbour : adj.get(node)) {
+
+                        if (!visited[neighbour]) {
+
+                            visited[neighbour] = true;
+                            q.add(neighbour);
+                        }
+                    }
+                }
+            }
+        }
+
+        return ans;
+    }
+}
+```
+
+**Dry run:**
+
+| Starting vertex | Component traversal |
+| --------------- | ------------------- |
+| 0               | 0 → 1 → 2           |
+| 1               | Already visited     |
+| 2               | Already visited     |
+| 3               | 3 → 4               |
+| 4               | Already visited     |
+| 5               | 5                   |
+
+Output:
+
+```java
+[0, 1, 2, 3, 4, 5]
+```
+
+Note: This approach is for traversing all components, whereas GFG's BFS of Graph problem asks for traversal from vertex `0`.
+
+## **7. Complexity analysis**
+
+Let:
+
+- `V` = Number of vertices.
+- `E` = Number of edges.
+
+| Complexity | Value    | Reason                                                                   |
+| ---------- | -------- | ------------------------------------------------------------------------ |
+| Time       | O(V + E) | Every vertex is visited once and every adjacency entry is processed once |
+| Space      | O(V)     | Visited array, queue and result array                                    |
+
+For an undirected graph, each edge appears twice in the adjacency list, but this does not change the asymptotic complexity.
+
+**Important:** BFS using an adjacency matrix takes O(V²) time because every row must be scanned.
+
+## **8. Important interview and GFG points**
+
+| Question                              | Answer                      |
+| ------------------------------------- | --------------------------- |
+| Which data structure is used in BFS?  | Queue                       |
+| Queue follows which principle?        | FIFO                        |
+| Which data structure is used in DFS?  | Stack / Recursion           |
+| When do we mark a node visited?       | When inserting into queue   |
+| Can BFS detect shortest path?         | Yes, in an unweighted graph |
+| BFS time complexity?                  | O(V + E)                    |
+| BFS space complexity?                 | O(V)                        |
+| Does BFS require a visited array?     | Yes, for general graphs     |
+| Does BFS work on disconnected graphs? | Yes, with an outer loop     |
+| Starting vertex in this GFG problem?  | 0                           |
+
+## **9. BFS vs DFS**
+
+**BFS**
+
+[Graph Algorithms. Today, we will talk about algorithms in… | by Prim Wong | Super AI Engineer | Medium](https://images.openai.com/static-rsc-4/d4H_mJ7WRrhjenQZzmO_DtgINh986qNhGrY0-_0i2EPjy8sirUKb8Cjc7PPjWjkGSFIs_W_wZe4nq8CSr3b5B3C0eiuNw3wQePmNwVIlZAo2DbJAmARzsYLT4APtaV704cP3qKKSNOso5mffnRN0fUYkVo-AaSPAVqn29_JMccw?purpose=inline)
+
+- Queue
+- Level-wise
+- Shortest path in unweighted graph
+- O(V + E)
+
+**DFS**
+
+[How to traverse Graph, DFS and BFS · Maratom's Study Blog](https://images.openai.com/static-rsc-4/1QUskggxTsx81LV5au5cOhLjkVgFf49vvRieCBE5ejWBOoRk4IQwv8QymZzVJ3m6kCWAZNYqiOCywuupD3UJZYPHpglDSkQP4aZeayxdsQQnjO2h4q-lqpYDagOIat0_DsIDg31QTBPX6wMhURctndSfguXfnHQ0OVJCga2jF-U?purpose=inline)
+
+- Stack / Recursion
+- Depth-wise
+- Useful for cycle detection and components
+- O(V + E)
+
+## **10. Test your understanding**
+
+**BFS knowledge check**
+
+0/4 answered
+
+**1. Which data structure is primarily used in BFS?**
+
+Stack
+
+Queue
+
+Priority Queue
+
+Array
+
+**2. When should a vertex be marked visited?**
+
+When removed from queue
+
+When added to queue
+
+After all neighbours are visited
+
+At the end
+
+**3. What is the time complexity of BFS using an adjacency list?**
+
+O(V²)
+
+O(E²)
+
+O(V + E)
+
+O(log V)
+
+**4. What does normal BFS from vertex 0 visit in a disconnected graph?**
+
+All vertices
+
+Only reachable vertices
+
+Only leaf vertices
+
+No vertices
+
+Submit answers
+
+## **11. Final revision notes**
+
+Remember these five steps for BFS:
+
+1. Create a visited array.
+2. Create a Queue.
+3. Mark starting node visited and insert it into the Queue.
+4. While Queue is not empty:
+   - Remove the front element.
+   - Add it to the answer.
+   - Visit all unvisited neighbours and insert them into the Queue.
+5. Return the answer.
+
+**Most important BFS template to remember**
+
+```java
+visited[start] = true;
+q.add(start);
+
+while (!q.isEmpty()) {
+
+    int node = q.poll();
+
+    ans.add(node);
+
+    for (int adjNode : adj.get(node)) {
+
+        if (!visited[adjNode]) {
+
+            visited[adjNode] = true;
+            q.add(adjNode);
+        }
+    }
+}
+```
+
+Memorize this template
+
+**Interview tip:** BFS is not just a traversal algorithm. It is also used in shortest paths in unweighted graphs, level-order traversal, connected components, and bipartite graph checking.
